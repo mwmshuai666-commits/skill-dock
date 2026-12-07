@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="技能坞是面向 Codex、Claude Code 和 OpenClaw 的 Windows 技能管理器。发现、收藏、安装和维护你的 Skills。">
+  <meta name="theme-color" content="#11101b">
+  <title>技能坞 · Skill Dock</title>
+  <link rel="icon" href="assets/icon.webp" type="image/webp">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <header class="site-header">
+    <div class="frame site-nav">
+      <a class="brand" href="index.html"><img src="assets/icon.webp" alt="" width="40" height="40"><span>技能坞 <small>Skill Dock</small></span></a>
+      <nav aria-label="主导航"><a href="#features">产品功能</a><a href="#start">快速开始</a><a href="guide.html">使用指南</a></nav>
+      <a class="nav-action" href="https://github.com/mwmshuai666-commits/skill-dock">GitHub</a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero frame" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="kicker">Windows 桌面技能管理器</p>
+        <h1 id="hero-title">把常用 Skills<br><span>收进一个技能坞</span></h1>
+        <p class="hero-lead">按用途找技能，把常用的存进本地库，再为 Codex、Claude Code 和 OpenClaw 选好安装位置。</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/mwmshuai666-commits/skill-dock/releases/download/v0.2.6/SkillDock-0.2.6-Windows-x64.exe">下载 Windows x64</a>
+          <a class="button secondary" href="guide.html">阅读使用指南</a>
+        </div>
+        <p class="release-caption">v0.2.6 <span aria-hidden="true">·</span> <a href="https://github.com/mwmshuai666-commits/skill-dock/releases">全部版本</a></p>
+      </div>
+      <div class="hero-demo">
+        <div class="demo-window">
+          <div class="demo-header"><span class="demo-light" aria-hidden="true"></span>Skill Dock<span id="demo-title">发现技能</span></div>
+          <div id="view-discover" role="tabpanel" aria-labelledby="tab-discover">
+            <img src="assets/discover.webp" alt="技能坞的发现页，有办公效率、电脑管家、内容创作等胶囊分类，以及各来源的技能卡片" width="1370" height="920" fetchpriority="high">
+          </div>
+          <div id="view-library" role="tabpanel" aria-labelledby="tab-library" hidden>
+            <img src="assets/library.webp" alt="我的技能页面展示本地已保存的技能、分类筛选和版本" width="1370" height="920" loading="lazy">
+          </div>
+          <div id="view-installed" role="tabpanel" aria-labelledby="tab-installed" hidden>
+            <img src="assets/installed.webp" alt="已安装页面展示目标智能体、技能版本、安装路径和复制目录操作" width="1370" height="920" loading="lazy">
+          </div>
+        </div>
+        <div class="demo-controls" role="tablist" aria-label="应用截图">
+          <button id="tab-discover" type="button" role="tab" aria-controls="view-discover" aria-selected="true">发现技能</button>
+          <button id="tab-library" type="button" role="tab" aria-controls="view-library" aria-selected="false" tabindex="-1">我的技能</button>
+          <button id="tab-installed" type="button" role="tab" aria-controls="view-installed" aria-selected="false" tabindex="-1">已安装</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="platform-band">
+      <div class="frame platform-content"><span>支持的智能体</span>
+        <ul><li>Codex</li><li>Claude Code</li><li>OpenClaw</li></ul>
+        <a href="guide.html#paths">查看目录与兼容性</a>
+      </div>
+    </div>
+
+    <section id="features" class="frame section-space" aria-labelledby="feature-title">
+      <div class="section-intro">
+        <h2 id="feature-title">从找到技能<br>到维护安装</h2>
+        <p>写报告、跑测试或准备新项目时，可以按任务找技能。用过的包、安装位置和版本都能在本机找回来。</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature feature-wide">
+          <div class="feature-demo"><span class="pill current">办公效率</span><span class="pill">开发测试</span><span class="pill">内容创作</span><span class="pill">数据分析</span></div>
+          <h3>按用途浏览，再缩小范围</h3>
+          <p>用分类缩小选择，再结合关键词、智能体和来源。热度榜可以按 ClawHub 下载量、skills.sh 安装量或 GitHub 仓库 Star 等指标查看。</p>
+        </article>
+        <article class="feature">
+          <div class="feature-demo"><span class="pill current">收藏</span><span class="pill">最近查看</span></div>
+          <h3>把值得回看的技能留住</h3>
+          <p>书签收集待试的技能。准备下次离线安装时，把文件直接保存到「我的技能」。</p>
+        </article>
+        <article class="feature">
+          <div class="feature-path"><span>自定义目录</span><code>D:\AI\skills\pdf</code></div>
+          <h3>每个目标路径都能预览</h3>
+          <p>同时勾选多个智能体，为每个目标选择预设或自定义目录。确认完整路径后再安装。</p>
+        </article>
+        <article class="feature feature-wide">
+          <div class="feature-demo"><span class="pill current">可更新</span><span class="pill">目录缺失</span><span class="pill">本地已修改</span></div>
+          <h3>在已安装页查路径和版本</h3>
+          <p>按名称或路径搜索，按状态筛选。检查更新时会看到原目录，可直接打开文件夹或复制路径。</p>
+        </article>
+      </div>
+      <div class="team-strip"><div><h3>团队的技能库也能接进来</h3><p>连接 GitHub、GitLab 或其他 Git 仓库，选定分支和技能子目录。同步后按关键词查找团队技能。</p></div>
+        <a class="button secondary" href="guide.html#git">查看私有仓库连接方式</a>
+      </div>
+    </section>
+
+    <section id="start" class="frame section-space start-section" aria-labelledby="start-title">
+      <div class="section-intro"><h2 id="start-title">装好就能开始</h2><p>安装包支持选择软件目录。打开技能坞后，每个技能的安装目标可单独设置。</p></div>
+      <ol class="start-list">
+        <li><h3>安装桌面应用</h3><p>运行 Windows 安装包，选定程序要安装到的文件夹。</p></li>
+        <li><h3>找一个手头用得上的技能</h3><p>按任务筛选、搜索名字，或从 SKILL.md、文件夹、ZIP 导入。</p></li>
+        <li><h3>确认目标智能体和目录</h3><p>检查预览路径后安装，随后从「已安装」管理该副本。</p></li>
+      </ol>
+      <a class="button secondary" href="guide.html#install">查看完整上手步骤</a>
+    </section>
+
+    <section id="questions" class="frame section-space faq-section" aria-labelledby="faq-title">
+      <div class="section-intro"><h2 id="faq-title">常见问题</h2><p>了解目录、离线保存和热度榜的工作方式。</p></div>
+      <div class="faq-list">
+        <details><summary>可以选 D 盘上的文件夹安装软件吗？</summary><p>可以。在安装向导的「选定安装位置」中浏览或输入完整路径。可选择新目录、空目录或技能坞原安装目录。</p></details>
+        <details><summary>收藏和保存到我的技能有什么区别？</summary><p>收藏保留目录条目，打开来源详情时仍可能需要网络。保存到「我的技能」后，完整技能包可离线查看、导出和安装到兼容的本地目标。</p></details>
+        <details><summary>为什么有些插件需要到原平台安装？</summary><p>部分 Claude Marketplace 条目是包含多个技能和集成的插件。应用提供原站入口，已核对的条目还可复制 Claude Code 安装命令。</p></details>
+        <details><summary>热度榜的数字从哪里来？</summary><p>ClawHub、skills.sh、GitHub 和 Claude Marketplace 各自提供指标。「已连接 Git」使用这台机器上由技能坞成功新增安装的次数。</p></details>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer"><div class="frame footer-content">
+    <a class="brand" href="index.html"><img src="assets/icon.webp" alt="" width="36" height="36"><span>技能坞 <small>Skill Dock</small></span></a>
+    <nav aria-label="页脚导航"><a href="guide.html">使用指南</a><a href="https://github.com/mwmshuai666-commits/skill-dock/releases">版本记录</a><a href="https://github.com/mwmshuai666-commits/skill-dock/issues">问题反馈</a></nav>
+  </div></footer>
+</body>
+</html>

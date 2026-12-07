@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="技能坞使用指南，包含 Windows 安装、技能发现、本地库、私有 Git 仓库和维护安装记录。">
+  <meta name="theme-color" content="#11101b">
+  <title>使用指南 · 技能坞</title>
+  <link rel="icon" href="assets/icon.webp" type="image/webp">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <header class="site-header">
+    <div class="frame site-nav">
+      <a class="brand" href="index.html"><img src="assets/icon.webp" alt="" width="40" height="40"><span>技能坞 <small>Skill Dock</small></span></a>
+      <nav aria-label="主导航"><a href="index.html#features">产品功能</a><a href="guide.html" aria-current="page">使用指南</a></nav>
+      <a class="nav-action" href="https://github.com/mwmshuai666-commits/skill-dock">GitHub</a>
+    </div>
+  </header>
+  <div class="frame guide-layout">
+    <aside class="guide-nav">
+      <nav aria-label="指南目录">
+        <a href="#install">安装桌面应用</a><a href="#discover">发现与筛选</a><a href="#library">整理本地库</a>
+        <a href="#paths">目标和安装目录</a><a href="#maintain">维护已安装技能</a><a href="#git">连接私有 Git</a>
+        <a href="#troubleshoot">排查常见问题</a>
+      </nav>
+    </aside>
+    <main class="guide-main" id="main">
+      <header class="guide-title"><p class="kicker">Skill Dock · v0.2.6</p><h1>使用指南</h1>
+        <p>从第一次安装开始，找技能、保存副本，再给你的智能体配置一个可用的技能目录。</p>
+      </header>
+      <section id="install">
+        <h2>安装桌面应用</h2>
+        <ol>
+          <li>打开 GitHub Releases，选择 Windows x64 安装包。版本页提供可用于校验的 SHA-256 文件。</li>
+          <li>运行安装向导，选择安装范围。「选定安装位置」可填写例如 <code>D:\工具\技能坞</code>，也可点「浏览」。使用新目录、空目录或技能坞现有的安装目录。</li>
+          <li>第一次打开后，在「设置 → 智能体与工作区」确认本机目录。有项目级安装需求时，先选择项目根目录。</li>
+        </ol>
+        <a class="button primary" href="https://github.com/mwmshuai666-commits/skill-dock/releases/tag/v0.2.6">查看安装包与校验文件</a>
+      </section>
+      <section id="discover">
+        <h2>发现与筛选</h2>
+        <p>「办公效率」适合 PDF、文档、邮件和会议类技能。「电脑管家」适合文件整理、备份和系统操作。也可按内容创作、理财投资、校园/招聘、开发测试、数据分析等用途查找。标签根据条目的名称和简介自动匹配，信息较少的条目进入「其他」。</p>
+        <p>在搜索框输入技能名、作者或关键词。分类、来源和兼容智能体可组合筛选当前结果。按 <kbd>Ctrl</kbd> <kbd>K</kbd> 可以聚焦搜索。也可以粘贴受支持的 GitHub、skills.sh、ClawHub 或 Claude Marketplace 链接。</p>
+        <p>想比较热度时，打开「热度榜」再选安装量、下载量或仓库 Star。每种指标按各来源的定义统计，排行覆盖当前可查询的条目。</p>
+        <figure><img src="assets/discover.webp" alt="技能坞发现页，顶部依次展示搜索、用途分类与数据来源" width="1370" height="920" loading="lazy"><figcaption>发现页实机截图，目录中使用演示数据。</figcaption></figure>
+      </section>
+      <section id="library">
+        <h2>整理本地库</h2>
+        <dl class="guide-details">
+          <dt>收藏</dt><dd>点击卡片右上角的书签。之后从「发现技能 → 收藏」检索条目。打开来源详情可能仍需网络。</dd>
+          <dt>最近查看</dt><dd>按打开顺序保留最近 30 条发现目录记录。打开同一条记录会将其移到列表前面。</dd>
+          <dt>保存到我的技能</dt><dd>打开独立技能的详情并等待文件清单加载，再保存当前包。保存后可离线预览、导出 ZIP 或再次安装。同名的不同包会保存为副本。</dd>
+          <dt>导入已有文件</dt><dd>在「我的技能」导入 SKILL.md、包含 SKILL.md 的文件夹或 ZIP。导入同名内容时，可选择保存为新版本或另存为副本。</dd>
+        </dl>
+        <p>本地库可按用途和关键词筛选，按名称或最近保存排序。打开技能详情中的「版本」可查看所保存的历史内容。</p>
+      </section>
+      <section id="paths">
+        <h2>目标和安装目录</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">智能体</th><th scope="col">常用安装范围</th><th scope="col">默认目录示例</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Codex</th><td>用户级、项目级</td><td><code>%USERPROFILE%\.agents\skills</code><br><code>&lt;项目&gt;\.agents\skills</code></td></tr>
+              <tr><th scope="row">Claude Code</th><td>用户级、项目级</td><td><code>%USERPROFILE%\.claude\skills</code><br><code>&lt;项目&gt;\.claude\skills</code></td></tr>
+              <tr><th scope="row">OpenClaw</th><td>共享级、工作区</td><td><code>%USERPROFILE%\.openclaw\skills</code><br><code>&lt;工作区&gt;\skills</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ol>
+          <li>打开技能详情查看 SKILL.md、兼容性和文件清单，再点击「选择安装目标」。</li>
+          <li>勾选智能体。选用预设范围，或从下拉菜单切到「自定义目录」后手输路径或浏览目录。</li>
+          <li>查看「将安装到」的完整路径。以 <code>pdf</code> 为例，选择技能根目录 <code>D:\AI\skills</code> 后，完整路径为 <code>D:\AI\skills\pdf</code>。</li>
+        </ol>
+        <p>自定义目录只用于本次安装。长期使用的目录可在设置里配置对应预设范围。目标智能体需读取所选目录，刷新或重启方式取决于智能体。</p>
+      </section>
+      <section id="maintain">
+        <h2>维护已安装技能</h2>
+        <p>使用名称、路径或版本搜索安装记录。切换「可更新」集中查看本地库有新版本的副本。远程来源可按记录点击「检查更新」，确认版本与路径后再更新。</p>
+        <p>「目录缺失」表示原路径当前无法找到，可先核对磁盘和目录。遇到「本地已修改」，请在覆盖或卸载前保存已改过的文件。外部安装记录可查看和定位，技能坞管理的记录可通过应用更新和卸载。</p>
+        <p>多处安装时，核对所属智能体、安装范围和路径。通过复制路径按钮可将具体位置带到文件资源管理器或反馈中。</p>
+        <figure><img src="assets/installed.webp" alt="已安装页显示可更新状态筛选和每条记录的路径操作" width="1370" height="920" loading="lazy"><figcaption>已安装页实机截图，展示演示目录。</figcaption></figure>
+      </section>
+      <section id="git">
+        <h2>连接私有 Git</h2>
+        <ol>
+          <li>安装 Git for Windows，确认 <code>git --version</code> 可运行。</li>
+          <li>打开「设置 → Git 仓库 → 连接 Git 仓库」。粘贴有权读取的 HTTPS 或 SSH 克隆地址，也可选择本机的 Git 工作目录。</li>
+          <li>HTTPS 可填写只读令牌，例如 GitLab 的 <code>read_repository</code>。SSH 使用本机 Git 的密钥和已知主机配置。</li>
+          <li>填写分支或技能子目录可缩小索引范围。保存并拉取后，从「发现技能 → 已连接 Git」查看条目。</li>
+        </ol>
+        <p>仓库内容更新后点击「拉取更新」。本机工作目录会索引已提交的文件。「Git 技能本机安装量」按技能坞成功写入新目标的次数计数。</p>
+      </section>
+      <section id="troubleshoot">
+        <h2>排查常见问题</h2>
+        <dl class="guide-details">
+          <dt>安装目录在另一块盘上</dt><dd>先确认磁盘已挂载，确认路径末尾对应的是技能根目录。安装预览会在根目录后加上技能名称。</dd>
+          <dt>目标目录里已有同名技能</dt><dd>查看目录内的 SKILL.md。可选择另一个安装目标，或备份已有副本后由你决定如何处理。</dd>
+          <dt>公开来源暂时无法查询</dt><dd>打开「来源状态」查看是否使用了缓存，可切换到单一来源或重新查询。本地库和安装记录仍可查看。</dd>
+          <dt>关闭窗口后没看到托盘图标</dt><dd>点击 Windows 时钟旁的折叠图标，找到技能坞后单击恢复。需要退出时可使用图标的右键菜单。</dd>
+        </dl>
+        <p>反馈时附上应用版本、Windows 版本、技能来源、目标智能体和脱敏复现步骤。<a href="https://github.com/mwmshuai666-commits/skill-dock/issues">提交问题</a></p>
+      </section>
+    </main>
+  </div>
+  <footer class="site-footer"><div class="frame footer-content">
+    <a class="brand" href="index.html"><img src="assets/icon.webp" alt="" width="36" height="36"><span>技能坞 <small>Skill Dock</small></span></a>
+    <nav aria-label="页脚导航"><a href="index.html">产品介绍</a><a href="https://github.com/mwmshuai666-commits/skill-dock/releases">版本记录</a>
+      <a href="https://github.com/mwmshuai666-commits/skill-dock/issues">问题反馈</a></nav>
+  </div></footer>
+</body>
+</html>

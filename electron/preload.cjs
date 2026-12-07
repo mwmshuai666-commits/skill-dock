@@ -1,0 +1,38 @@
+'use strict'
+
+const { contextBridge, ipcRenderer, webUtils } = require('electron')
+const call = (name, ...args) => ipcRenderer.invoke('dock:' + name, ...args)
+
+contextBridge.exposeInMainWorld('skillDock', {
+  bootstrap: () => call('bootstrap'),
+  search: query => call('search', query),
+  remoteDetail: id => call('remoteDetail', id),
+  setFavorite: (id, enabled) => call('setFavorite', id, enabled),
+  recordView: id => call('recordView', id),
+  saveRemote: token => call('saveRemote', token),
+  importChoose: kind => call('importChoose', kind),
+  importDrop: file => call('importPath', webUtils.getPathForFile(file)),
+  saveImports: entries => call('saveImports', entries),
+  library: () => call('library'),
+  libraryDetail: (id, revision) => call('libraryDetail', id, revision),
+  exportBundle: token => call('exportBundle', token),
+  targets: () => call('targets'),
+  chooseLocation: key => call('chooseLocation', key),
+  resetLocation: key => call('resetLocation', key),
+  chooseInstallFolder: (token, targetId, folder) => call('chooseInstallFolder', token, targetId, folder),
+  setInstallFolder: (token, targetId, folder) => call('setInstallFolder', token, targetId, folder),
+  scanInstalled: () => call('scanInstalled'),
+  install: request => call('install', request),
+  previewUpdate: id => call('previewUpdate', id),
+  removeInstall: id => call('removeInstall', id),
+  openInstalled: id => call('openInstalled', id),
+  copyInstalledPath: id => call('copyInstalledPath', id),
+  openExternal: url => call('openExternal', url),
+  copyPlugin: id => call('copyPlugin', id),
+  gitRepos: () => call('gitRepos'),
+  gitSave: form => call('gitSave', form),
+  gitRefresh: id => call('gitRefresh', id),
+  gitRemove: id => call('gitRemove', id),
+  gitChooseFolder: () => call('gitChooseFolder'),
+  setThemeColor: value => call('setThemeColor', value),
+})
