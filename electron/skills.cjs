@@ -9,7 +9,7 @@ const {
 } = require('./bundles.cjs')
 const { agents, expandAgents } = require('./catalog.cjs')
 
-const names = { codex: 'Codex', claude: 'Claude Code', openclaw: 'OpenClaw', antigravity: 'Antigravity' }
+const names = { codex: 'Codex', claude: 'Claude Code', openclaw: 'OpenClaw', antigravity: 'Antigravity', marvis: 'Marvis' }
 const samePath = (a, b) => {
   const left = path.resolve(a)
   const right = path.resolve(b)
@@ -25,6 +25,7 @@ const targets = [
   ['openclaw-workspace', 'openclaw', '工作区', ['skills']],
   ['antigravity-user', 'antigravity', '全局', ['.gemini', 'config', 'skills']],
   ['antigravity-project', 'antigravity', '项目级', ['.agents', 'skills']],
+  ['marvis-user', 'marvis', '本机账户', ['skills', 'custom']],
 ]
 const targetKeys = new Set(targets.map(([id]) => id))
 const sharedProjectAgents = ['codex', 'antigravity']
@@ -73,6 +74,7 @@ function availableAgents(bundle, item) {
   if (/for openclaw only|only (?:works|runs) (?:on|in) openclaw|openclaw only/i.test(notes + '\n' + authored)) return ['openclaw']
   if (/for claude code only|claude code only/i.test(notes + '\n' + authored)) return reservedClaude ? [] : ['claude']
   if (/(?:for )?(?:google )?antigravity only|only (?:works|runs) (?:on|in) (?:google )?antigravity/i.test(notes + '\n' + authored)) return ['antigravity']
+  if (/marvis only|only (?:works|runs) (?:on|in) marvis|仅适用于马维斯/i.test(notes + '\n' + authored)) return ['marvis']
   if (item.locator?.kind === 'clawhub') return ['openclaw']
   return agents.filter(agent => agent !== 'claude' || !reservedClaude)
 }
@@ -132,7 +134,7 @@ function createSkillService(store, catalog, { home = os.homedir(), env = process
     return { prepared, errors, filename: path.basename(location) }
   }
 
-  function saveLibraryBundle(bundle, mode, compatibleAgents) {
+  function saveLibraryBundle(bundle, mode, compatibleAgents, categories) {
     const sameName = store.byName(bundle.name)
     const existing = mode === 'update' ? sameName[0] : null
     if (existing?.hash === bundle.hash) return existing
@@ -143,6 +145,7 @@ function createSkillService(store, catalog, { home = os.homedir(), env = process
       id: existing?.id || randomUUID(),
       title: existing?.title || (sameName.length ? bundle.name + '（副本 ' + sameName.length + '）' : bundle.name),
       name: bundle.name, description: bundle.description, hash: bundle.hash, version, updatedAt: now, revisionCount,
+      categories: categories?.length ? categories : existing?.categories,
       revisions: [{ hash: bundle.hash, version, date: now, agents: compatibleAgents },
         ...(existing?.revisions ?? []).filter(revision => revision.hash !== bundle.hash)],
     }
@@ -173,13 +176,19 @@ function createSkillService(store, catalog, { home = os.homedir(), env = process
           ? expandAgents(entry.revisions[0].agents) : availableAgents(bundle, libraryItem(entry))
         return supported.length === detail.agents.length && supported.every(agent => detail.agents.includes(agent))
       })
-      return sameCopy ?? saveLibraryBundle(bundle, 'copy', detail.agents)
+      if (!sameCopy) return saveLibraryBundle(bundle, 'copy', detail.agents, detail.item.categories)
+      const categories = [...new Set([...(sameCopy.categories ?? []), ...(detail.item.categories ?? [])])]
+      if (categories.length === (sameCopy.categories?.length ?? 0)) return sameCopy
+      const entry = { ...sameCopy, categories }
+      store.saveLibrary(entry)
+      return entry
     })
   }
 
   function libraryItem(entry, compatibleAgents = agents) {
     return { id: entry.id, kind: 'skill', name: entry.name, title: entry.title, description: entry.description,
-      publisher: '本地技能库', sources: [], metrics: [], agents: compatibleAgents, url: '', version: entry.version, icon: 'tools', tone: 'violet' }
+      publisher: '本地技能库', sources: [], metrics: [], categories: entry.categories,
+      agents: compatibleAgents, url: '', version: entry.version, icon: 'tools', tone: 'violet' }
   }
 
   async function libraryDetail(id, revision) {
@@ -224,20 +233,36 @@ function createSkillService(store, catalog, { home = os.homedir(), env = process
     return (await statOrNull(defaultPath).catch(() => null))?.isDirectory() ? defaultPath : null
   }
 
+  async function marvisProfile() {
+    const roaming = validPath(env.APPDATA, path.join(home, 'AppData', 'Roaming'))
+    const directory = path.join(roaming, 'Tencent', 'Marvis', 'User')
+    const entries = await fs.readdir(directory, { withFileTypes: true }).catch(() => [])
+    const profiles = (await Promise.all(entries.filter(entry => entry.isDirectory()).map(async entry => {
+      const folder = path.join(directory, entry.name)
+      const current = await statOrNull(path.join(folder, 'skills', 'custom')).catch(() => null)
+      return current?.isDirectory() && !current.isSymbolicLink() ? { name: entry.name, folder } : null
+    }))).filter(Boolean)
+    const signedIn = profiles.filter(profile => profile.name !== 'default_user')
+    if (signedIn.length === 1) return signedIn[0].folder
+    return signedIn.length ? null : profiles.find(profile => profile.name === 'default_user')?.folder ?? null
+  }
+
   async function targetList() {
     const project = store.get('project')
-    const workspace = await clawWorkspace()
+    const [workspace, marvis] = await Promise.all([clawWorkspace(), marvisProfile()])
     const baseFor = {
       'codex-user': home, 'codex-project': project, 'claude-user': claudeRoot, 'claude-project': project,
       'openclaw-user': clawRoot, 'openclaw-workspace': workspace,
       'antigravity-user': home, 'antigravity-project': project,
+      'marvis-user': marvis,
     }
     const detectionTests = {
-      codex: [validPath(env.CODEX_HOME, path.join(home, '.codex'))],
+      codex: [validPath(env.CODEX_HOME, path.join(home, '.codex')), path.join(home, '.agents', 'skills')],
       claude: [claudeRoot],
       openclaw: [clawRoot],
       antigravity: [path.join(home, '.gemini', 'config', 'skills'), path.join(home, '.gemini', 'antigravity'),
         path.join(validPath(env.LOCALAPPDATA, path.join(home, 'AppData', 'Local')), 'Programs', 'Antigravity')],
+      marvis: marvis ? [marvis] : [],
     }
     const detected = {}
     await Promise.all(Object.entries(detectionTests).map(async ([agent, locations]) => {
@@ -261,7 +286,18 @@ function createSkillService(store, catalog, { home = os.homedir(), env = process
   }
 
   async function locations() {
-    return { project: store.get('project'), workspace: await clawWorkspace(), targets: await targetList() }
+    return { project: store.get('project'), workspace: await clawWorkspace(), targets: await targetList(), quickTarget: store.get('quick-install-target') }
+  }
+
+  async function setQuickTarget(id) {
+    if (id === null) store.set('quick-install-target', null)
+    else {
+      if (typeof id !== 'string' || !targetKeys.has(id)) throw new Error('请选择有效的技能安装位置。')
+      const target = (await targetList()).find(row => row.id === id)
+      if (!target?.path || target.state === 'blocked') throw new Error('该应用的技能目录暂不可用。')
+      store.set('quick-install-target', id)
+    }
+    return locations()
   }
 
   async function selectedDirectory(value) {
@@ -523,6 +559,18 @@ function createSkillService(store, catalog, { home = os.homedir(), env = process
       unchanged: detail.hash === record.hash && !!existing, path: record.path } }
   }
 
+  async function quickInstall(id, targetId, remember = false) {
+    const item = catalog.get(id)
+    const target = (await targetList()).find(row => row.id === targetId)
+    if (item.kind !== 'skill' || !target || !target.path || target.state === 'blocked' || !expandAgents(item.agents).includes(target.agent)) {
+      throw new Error('请选择和技能兼容的应用目录。')
+    }
+    const detail = await remoteDetail(item)
+    const [result] = await install(detail.token, [targetId])
+    if (remember && result.status !== 'error') store.set('quick-install-target', targetId)
+    return result
+  }
+
   async function removeInstall(id) {
     return serialize(async () => {
       const record = store.getInstall(id)
@@ -585,6 +633,7 @@ function createSkillService(store, catalog, { home = os.homedir(), env = process
     prepareImport, saveImports, library: store.library, libraryDetail, ticketFor, remoteDetail, exportBundle, exportFolder,
     locations, setLocation, installFolderOptions, chooseInstallFolder, scanInstalled, install, previewUpdate, removeInstall, recoverAll, saveRemote,
     waitForWrites: () => mutations,
+    quickInstall, setQuickTarget,
     installedPath: id => (store.getInstall(id) || scanned.get(id))?.path,
     targetKeys,
   }

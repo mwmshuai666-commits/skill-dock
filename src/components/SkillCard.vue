@@ -6,8 +6,8 @@ import { skillCategories, type SkillCategory } from '../categories'
 import { formatCount, metricName, sources, type Metric, type Skill } from '../types'
 
 const props = defineProps<{ skill: Skill; category: SkillCategory; metric?: Metric; index: number; rank?: number;
-  favorite: boolean; savingFavorite: boolean }>()
-const emit = defineEmits<{ open: [skill: Skill]; favorite: [enabled: boolean] }>()
+  favorite: boolean; savingFavorite: boolean; quickInstalling: boolean; quickTargetName: string }>()
+const emit = defineEmits<{ open: [skill: Skill]; favorite: [enabled: boolean]; quickInstall: [] }>()
 const point = computed(() => props.metric ?? props.skill.metrics[0])
 const metricIcon = computed(() => point.value?.key === 'stars' ? Star : point.value?.key === 'downloads' ? Download : Flame)
 const source = computed(() => props.skill.sources[0])
@@ -44,6 +44,11 @@ function light(event: PointerEvent) {
         </span>
         <span v-else-if="skill.version" class="skill-card__metric">{{ skill.version }}</span>
       </span>
+    </button>
+    <button v-if="skill.kind === 'skill' && skill.agents.length" class="icon-btn quick-install-skill" type="button"
+      :aria-label="'下载并安装 ' + skill.title" :title="quickTargetName ? '下载并安装 · 默认 ' + quickTargetName : '下载并安装'"
+      :disabled="quickInstalling" @click="emit('quickInstall')">
+      <span v-if="quickInstalling" class="spinner" aria-hidden="true"></span><Download v-else :size="16" aria-hidden="true" />
     </button>
     <button class="icon-btn favorite-skill" type="button" :aria-label="'收藏 ' + skill.title"
       :title="favorite ? '取消收藏' : '收藏技能'" :aria-pressed="favorite" :disabled="savingFavorite"

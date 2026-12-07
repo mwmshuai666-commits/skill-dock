@@ -1,5 +1,5 @@
-export type Agent = 'codex' | 'claude' | 'openclaw' | 'antigravity'
-export type Source = 'anthropic' | 'clawhub' | 'skills-sh' | 'github' | 'claude-market' | 'git-connected'
+export type Agent = 'codex' | 'claude' | 'openclaw' | 'antigravity' | 'marvis'
+export type Source = 'anthropic' | 'clawhub' | 'skills-sh' | 'skillhub' | 'skillsmp' | 'github' | 'claude-market' | 'git-connected'
 export type Page = 'discover' | 'library' | 'installed' | 'settings'
 export type SettingsTab = 'agents' | 'sources' | 'git' | 'about'
 export type Tone = 'violet' | 'ice' | 'amber' | 'mint'
@@ -27,6 +27,7 @@ export interface Skill {
   description: string
   publisher: string
   sources: Source[]
+  categories?: string[]
   agents: Agent[]
   metrics: Metric[]
   url: string
@@ -48,7 +49,10 @@ export interface SearchResult {
   items: Skill[]
   statuses: SourceStatus[]
   direct?: boolean
+  next?: SourcePages
 }
+
+export type SourcePages = Partial<Record<Source, string | number>>
 
 export interface Revision { hash: string; version: string; date: number }
 export interface LibraryEntry {
@@ -56,6 +60,7 @@ export interface LibraryEntry {
   name: string
   title: string
   description: string
+  categories?: string[]
   version: string
   hash: string
   updatedAt: number
@@ -106,7 +111,8 @@ export interface Target {
   detected: boolean
 }
 
-export interface Locations { project: string | null; workspace: string | null; targets: Target[] }
+export interface Locations { project: string | null; workspace: string | null; targets: Target[]; quickTarget: string | null }
+export const usableInstallTarget = (target: Target) => !!target.path && (target.state === 'present' || target.state === 'creatable')
 export interface ChosenInstallFolder { id: string; path: string }
 
 export interface GitRepoForm {
@@ -156,15 +162,17 @@ export interface InstallResult {
 }
 
 export const sources: Record<Source, { label: string; url: string }> = {
-  anthropic: { label: 'Claude 官方', url: 'https://github.com/anthropics/skills' },
-  clawhub: { label: 'ClawHub', url: 'https://clawhub.ai' },
   'skills-sh': { label: 'skills.sh', url: 'https://skills.sh' },
+  clawhub: { label: 'ClawHub', url: 'https://clawhub.ai' },
+  skillhub: { label: '腾讯 SkillHub', url: 'https://www.skillhub.cn/' },
+  skillsmp: { label: 'SkillsMP', url: 'https://skillsmp.com/search' },
+  anthropic: { label: 'Claude 官方', url: 'https://github.com/anthropics/skills' },
   github: { label: 'GitHub', url: 'https://github.com/topics/agent-skills' },
   'claude-market': { label: 'Claude Marketplace', url: 'https://claude.com/marketplace/plugins' },
   'git-connected': { label: '已连接 Git', url: '' },
 }
-export const agentNames: Record<Agent, string> = { codex: 'Codex', claude: 'Claude Code', openclaw: 'OpenClaw', antigravity: 'Antigravity' }
-export const agentTones: Record<Agent, Tone> = { codex: 'violet', claude: 'amber', openclaw: 'mint', antigravity: 'ice' }
+export const agentNames: Record<Agent, string> = { codex: 'Codex', claude: 'Claude Code', openclaw: 'OpenClaw', antigravity: 'Antigravity', marvis: 'Marvis' }
+export const agentTones: Record<Agent, Tone> = { codex: 'violet', claude: 'amber', openclaw: 'mint', antigravity: 'ice', marvis: 'ice' }
 export const installAgentLabel = (row: InstallRecord) => row.sharedAgents?.map(agent => agentNames[agent]).join(' / ') || row.agentName
 export const pageNames: Record<Page, string> = { discover: '发现技能', library: '我的技能', installed: '已安装', settings: '设置' }
 export const agentIds = Object.keys(agentNames) as Agent[]

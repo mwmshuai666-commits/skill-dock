@@ -276,8 +276,11 @@ svg { flex: none; vertical-align: middle; }
 }
 .segmented:is([data-active="trending"], [data-active="sources"]) .segment-glider { transform: translateX(calc(100% + 3px)); }
 .catalog-segments .segment-glider { width: calc((100% - 17px) / 4); transform: translateX(calc(var(--view-index) * (100% + 3px))); }
-.category-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 11px; }
-.category-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.category-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 11px; }
+.category-bar { display: flex; align-items: center; flex: 1; min-width: 0; gap: 5px; }
+.category-strip { display: flex; align-items: center; min-width: 0; flex: 1; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 3px; }
+.category-strip::-webkit-scrollbar { display: none; }
+.category-scroll { flex: none; }
 .category-chip {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
   min-height: 38px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px;
@@ -291,7 +294,7 @@ svg { flex: none; vertical-align: middle; }
   box-shadow: inset 0 1px 0 #fff9;
 }
 .category-chip[aria-pressed="true"] svg { color: currentColor; }
-.catalog-sort { margin-left: auto; }
+.catalog-sort { flex: none; }
 .catalog-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 15px; }
 .source-filters { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
 .source-filters button {
@@ -304,6 +307,8 @@ svg { flex: none; vertical-align: middle; }
 .source-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--source-ink, #c1b9d7); }
 [data-source="anthropic"] { --source-ink: #edb994; --source-bg: #b87b5e25; }
 [data-source="clawhub"] { --source-ink: #f5a7ba; --source-bg: #ca638c28; }
+[data-source="skillhub"] { --source-ink: #8fe2dc; --source-bg: #47b7a929; }
+[data-source="skillsmp"] { --source-ink: #b4c2ff; --source-bg: #657bc92b; }
 [data-source="skills-sh"] { --source-ink: #a2e5ce; --source-bg: #6fb8a925; }
 [data-source="github"] { --source-ink: #c9cbdc; --source-bg: #a3adc623; }
 [data-source="claude-market"] { --source-ink: #d5bafb; --source-bg: #a886d925; }
@@ -349,6 +354,8 @@ select option { background: var(--surface); color: var(--ink); }
 .skill-card__identity strong { font-size: 15px; font-weight: 720; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .skill-card__identity > span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .favorite-skill { position: absolute; right: 15px; top: 20px; }
+.quick-install-skill { position: absolute; right: 52px; top: 20px; }
+.skill-card-slot:has(.quick-install-skill) .skill-card__head { padding-right: 72px; }
 .favorite-skill[aria-pressed="true"] { background: var(--frost-active); border-color: var(--line-active); color: var(--theme-highlight); }
 .favorite-skill[aria-pressed="true"] svg { fill: currentColor; stroke-width: 1.5; }
 .skill-card__description {
@@ -530,6 +537,12 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent);
 .import-candidate summary { display: list-item; padding-top: 5px; margin-left: 6px; font-size: 12px; color: var(--accent); cursor: pointer; }
 .import-readme { max-height: 210px; overflow: auto; margin-top: 8px; }
 .install-options { display: grid; gap: 8px; }
+.quick-targets { display: grid; gap: 8px; border: 0; padding: 0; min-width: 0; }
+.quick-targets legend { margin-bottom: 10px; color: var(--muted); }
+.quick-target { display: flex; align-items: center; gap: 9px; padding: 9px 12px; border-radius: 15px; min-width: 0; }
+.quick-target[data-checked="true"] { border-color: var(--line-active); background: var(--frost-active); }
+.quick-target small { color: var(--muted); font-family: var(--mono); }
+.quick-remember { margin-top: 13px; }
 .install-modes { margin-bottom: 13px; }
 .install-modes[data-active="desktop"] .segment-glider { transform: translateX(calc(100% + 3px)); }
 .desktop-import__card { display: grid; gap: 9px; }

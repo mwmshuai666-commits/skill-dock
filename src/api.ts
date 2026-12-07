@@ -1,11 +1,11 @@
 import type {
   BundleDetail, Detail, ImportChoice, InstallRecord, InstallResult, LibraryEntry, Locations,
-  PreparedImport, SearchResult, Skill, Source, ChosenInstallFolder, GitRepo, GitRepoForm, AppUpdateState,
+  PreparedImport, SearchResult, Skill, Source, SourcePages, ChosenInstallFolder, GitRepo, GitRepoForm, AppUpdateState,
 } from './types'
 
 interface Operations {
   bootstrap: () => { items: Skill[]; version: string; repair: string[]; themeColor: string; favorites: Skill[]; recentlyViewed: Skill[] }
-  search: (options: { query: string; source: Source | 'all'; force?: boolean }) => SearchResult
+  search: (options: { query: string; source: Source | 'all'; force?: boolean; category?: string; rank?: string; next?: SourcePages }) => SearchResult
   remoteDetail: (id: string) => Detail
   setFavorite: (id: string, enabled: boolean) => Skill[]
   recordView: (id: string) => Skill[]
@@ -23,6 +23,8 @@ interface Operations {
   downloadAppUpdate: () => AppUpdateState
   installAppUpdate: () => AppUpdateState
   targets: () => Locations
+  quickInstall: (id: string, target: string, remember?: boolean) => InstallResult
+  setQuickTarget: (id: string | null) => Locations
   chooseLocation: (key: string) => Locations | null
   resetLocation: (key: string) => Locations
   chooseInstallFolder: (token: string, targetId: string, folder?: string) => ChosenInstallFolder | null

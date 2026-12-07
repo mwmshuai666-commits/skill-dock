@@ -1,7 +1,7 @@
 {
   "name": "skill-dock-desktop",
   "productName": "Skill Dock",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "private": true,
   "description": "A Windows agent skills manager for local installation and desktop imports",
   "author": "Skill Dock",

@@ -42,6 +42,14 @@ function createStore(root) {
     putOp: db.prepare('INSERT INTO operations VALUES(?,?)'),
     deleteOp: db.prepare('DELETE FROM operations WHERE id=?'),
     getCache: db.prepare('SELECT saved,data FROM catalog_cache WHERE id=?'),
+    getCachedSkill: db.prepare(`
+      SELECT item.value AS data
+      FROM catalog_cache AS cache, json_each(
+        CASE json_type(cache.data) WHEN 'array' THEN cache.data ELSE json_extract(cache.data, '$.items') END
+      ) AS item
+      WHERE (cache.id GLOB 'page:*' OR cache.id GLOB 'list:*') AND json_extract(item.value, '$.id') = ?
+      ORDER BY cache.saved DESC LIMIT 1
+    `),
     putCache: db.prepare('INSERT INTO catalog_cache VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET saved=excluded.saved,data=excluded.data'),
     trimCache: db.prepare('DELETE FROM catalog_cache WHERE saved < ? OR id IN (SELECT id FROM catalog_cache ORDER BY saved DESC LIMIT -1 OFFSET 180)'),
     getActivity: db.prepare('SELECT data FROM skill_activity WHERE id=?'),
@@ -158,6 +166,7 @@ function createStore(root) {
       const row = statements.getCache.get(key)
       return row ? { saved: row.saved, items: JSON.parse(row.data) } : null
     },
+    cachedSkill: id => parse(statements.getCachedSkill.get(id)),
     putCache(key, items) {
       const now = Date.now()
       statements.putCache.run(key, now, JSON.stringify(items))

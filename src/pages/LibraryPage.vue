@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
 import ActionButton from '../components/ActionButton.vue'
 import CategoryBar from '../components/CategoryBar.vue'
 import GlassGlyph from '../components/GlassGlyph.vue'
-import { categoryFor, skillCategories, type CategoryFilter } from '../categories'
+import { categoryFor, matchesCategory, skillCategories, type CategoryFilter } from '../categories'
 import { formatDate, type LibraryEntry } from '../types'
 
 const props = defineProps<{ entries: LibraryEntry[]; loading: boolean; error: string }>()
@@ -14,9 +14,9 @@ const category = ref<CategoryFilter>('all')
 const sort = ref<'recent' | 'name'>('recent')
 const rows = computed(() => {
   const terms = query.value.trim().toLowerCase().split(/\s+/)
-  const matches = props.entries.map(entry => ({ entry, category: categoryFor(entry) })).filter(row =>
-    (category.value === 'all' || category.value === row.category) &&
-    terms.every(term => (row.entry.title + ' ' + row.entry.description).toLowerCase().includes(term)))
+  const matches = props.entries.filter(entry => matchesCategory(entry, category.value) &&
+    terms.every(term => (entry.title + ' ' + entry.description).toLowerCase().includes(term)))
+    .map(entry => ({ entry, category: category.value === 'all' ? categoryFor(entry) : category.value }))
   return matches.sort((a, b) => sort.value === 'name' ? a.entry.title.localeCompare(b.entry.title, 'zh-CN') : b.entry.updatedAt - a.entry.updatedAt)
 })
 </script>

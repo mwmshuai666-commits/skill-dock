@@ -7,13 +7,13 @@ import CategoryBar from '../components/CategoryBar.vue'
 import GlassGlyph from '../components/GlassGlyph.vue'
 import SkillCard from '../components/SkillCard.vue'
 import GlassSurface from '../components/vendor/GlassSurface.vue'
-import { categoryFor, type CategoryFilter } from '../categories'
-import { agentIds, agentNames, errorMessage, sourceIds, sources, type Agent, type Metric, type Skill, type Source, type SourceStatus } from '../types'
+import { categoryFor, matchesCategory, type CategoryFilter } from '../categories'
+import { agentIds, agentNames, errorMessage, sourceIds, sources, type Agent, type Metric, type Skill, type Source, type SourcePages, type SourceStatus } from '../types'
 
 const props = defineProps<{ initialItems: Skill[]; favorites: Skill[]; recentlyViewed: Skill[]; savingFavorite: boolean;
-  gitRevision: number; browseGit: number }>()
+  gitRevision: number; browseGit: number; quickInstalling: string; quickTargetName: string }>()
 const emit = defineEmits<{ open: [skill: Skill]; import: []; statuses: [statuses: SourceStatus[]]; manageGit: [];
-  favorite: [skill: Skill, enabled: boolean] }>()
+  favorite: [skill: Skill, enabled: boolean]; quickInstall: [skill: Skill] }>()
 const views = [
   { id: 'explore', label: '全部技能', icon: Compass },
   { id: 'trending', label: '热度榜', icon: TrendingUp },
@@ -29,24 +29,29 @@ const agent = ref<Agent | 'all'>('all')
 const category = ref<CategoryFilter>('all')
 const sort = ref<'recommended' | 'name'>('recommended')
 const personalQuery = ref('')
-const ranking = ref('clawhub:downloads')
+const ranking = ref('skills-sh:installs')
 const items = ref<Skill[]>([])
 const statuses = ref<SourceStatus[]>([])
 const error = ref('')
 const loading = ref(false)
+const loadingMore = ref(false)
+const nextPages = ref<SourcePages>({})
 const direct = ref(false)
-const limit = ref(9)
+const initialVisible = 9
+const moreVisible = 24
+const limit = ref(initialVisible)
 let sequence = 0
 let active = false
 let usedOnline = false
+let loadedFilter = ''
 let observedGitRevision = props.gitRevision
 let observedBrowseGit = 0
 
 const ranks = [
-  ['clawhub:downloads', 'ClawHub 下载量'],
-  ['clawhub:installs', 'ClawHub 安装量'],
-  ['clawhub:stars', 'ClawHub Star'],
   ['skills-sh:installs', 'skills.sh 安装量'],
+  ['clawhub:downloads', 'ClawHub 下载量'],
+  ['clawhub:stars', 'ClawHub Star'],
+  ['skillhub:downloads', '腾讯 SkillHub 下载量'],
   ['claude-market:installs', 'Claude 插件安装量'],
   ['github:stars', 'GitHub 仓库 Star'],
   ['git-connected:installs', 'Git 技能本机安装量'],
@@ -56,12 +61,14 @@ const personalView = computed(() => view.value === 'favorites' || view.value ===
 const viewItems = computed(() => view.value === 'favorites' ? props.favorites : view.value === 'recent' ? props.recentlyViewed : items.value)
 const favoriteIds = computed(() => new Set(props.favorites.map(skill => skill.id)))
 const visibleLoading = computed(() => !personalView.value && loading.value)
+const hasSourcePages = computed(() => !personalView.value && !direct.value && Object.keys(nextPages.value).length > 0)
 const filtered = computed(() => {
   const terms = personalView.value ? personalQuery.value.trim().toLowerCase().split(/\s+/) : []
-  return viewItems.value.map(skill => ({ skill, category: categoryFor(skill), metric: undefined })).filter(({ skill, category: id }) =>
-    (category.value === 'all' || category.value === id)
+  return viewItems.value.filter(skill =>
+    matchesCategory(skill, category.value)
     && (agent.value === 'all' || (skill.kind !== 'repository' && skill.agents.includes(agent.value)))
     && terms.every(term => (skill.title + ' ' + skill.description + ' ' + skill.publisher).toLowerCase().includes(term)))
+    .map(skill => ({ skill, category: category.value === 'all' ? categoryFor(skill) : category.value, metric: undefined }))
 })
 const rows = computed(() => {
   if (view.value !== 'trending') return sort.value === 'name'
@@ -85,17 +92,33 @@ const rows = computed(() => {
 const incomplete = computed(() => personalView.value ? [] : statuses.value.filter(status => status.state !== 'online'))
 const gitView = computed(() => !personalView.value && sourceFilter.value === 'git-connected')
 
+function searchOptions() {
+  return { query: query.value, source: sourceFilter.value, category: category.value,
+    rank: view.value === 'trending' ? ranking.value.split(':')[1] : undefined }
+}
+
 async function refresh(force = false) {
   const id = ++sequence
+  const options = searchOptions()
+  const filter = JSON.stringify(options)
+  if (loadedFilter !== filter && (usedOnline || options.query || options.category !== 'all' || options.source !== 'all')) {
+    items.value = []
+    statuses.value = []
+    direct.value = false
+  }
   observedGitRevision = props.gitRevision
   loading.value = true
+  loadingMore.value = false
+  nextPages.value = {}
   error.value = ''
-  limit.value = 9
+  limit.value = initialVisible
   try {
-    const result = await request('search', { query: query.value, source: sourceFilter.value, force })
+    const result = await request('search', { ...options, force })
     if (id !== sequence) return
     usedOnline = true
+    loadedFilter = filter
     items.value = result.items
+    nextPages.value = result.next ?? {}
     statuses.value = result.statuses
     direct.value = !!result.direct
     if (direct.value && !personalView.value) { category.value = 'all'; agent.value = 'all' }
@@ -109,6 +132,42 @@ async function refresh(force = false) {
   }
 }
 
+async function loadMore() {
+  if (loading.value || loadingMore.value) return
+  if (rows.value.length > limit.value) {
+    limit.value += moreVisible
+    return
+  }
+  if (!hasSourcePages.value) return
+  const id = sequence
+  loadingMore.value = true
+  error.value = ''
+  try {
+    const result = await request('search', { ...searchOptions(), next: { ...nextPages.value } })
+    if (id !== sequence) return
+    const previous = new Map(items.value.map(item => [item.id, item]))
+    for (const item of result.items) {
+      const old = previous.get(item.id)
+      previous.set(item.id, old ? { ...old, ...item,
+        sources: [...new Set([...old.sources, ...item.sources])],
+        categories: [...new Set([...(old.categories ?? []), ...(item.categories ?? [])])],
+        metrics: [...new Map([...old.metrics, ...item.metrics].map(metric => [metric.source + ':' + metric.key + ':' + metric.scope, metric])).values()],
+      } : item)
+    }
+    items.value = [...previous.values()]
+    nextPages.value = result.next ?? {}
+    const sourceStatuses = new Map(statuses.value.map(status => [status.source, status]))
+    result.statuses.forEach(status => sourceStatuses.set(status.source, status))
+    statuses.value = [...sourceStatuses.values()]
+    emit('statuses', result.statuses)
+    limit.value += moreVisible
+  } catch (cause) {
+    if (id === sequence) error.value = errorMessage(cause)
+  } finally {
+    if (id === sequence) loadingMore.value = false
+  }
+}
+
 function submit() {
   query.value = draft.value.trim()
   if (view.value !== 'explore') { view.value = 'explore'; source.value = 'all' }
@@ -117,8 +176,14 @@ function submit() {
 function switchView(value: typeof view.value) {
   if (view.value === value) return
   view.value = value
-  limit.value = 9
-  if (personalView.value) { personalQuery.value = ''; return }
+  limit.value = initialVisible
+  if (personalView.value) {
+    sequence++
+    loading.value = false
+    loadingMore.value = false
+    personalQuery.value = ''
+    return
+  }
   if (value === 'trending') { query.value = ''; draft.value = '' }
   void refresh()
 }
@@ -128,8 +193,16 @@ function switchSource(value: Source | 'all') {
   if (direct.value) { query.value = ''; draft.value = '' }
   void refresh()
 }
+function switchCategory(value: CategoryFilter) {
+  if (category.value === value) return
+  category.value = value
+  limit.value = initialVisible
+  if (personalView.value) return
+  if (direct.value) { query.value = ''; draft.value = '' }
+  void refresh()
+}
 function reset() {
-  agent.value = 'all'; category.value = 'all'; limit.value = 9
+  agent.value = 'all'; category.value = 'all'; limit.value = initialVisible
   if (personalView.value) { personalQuery.value = ''; return }
   query.value = ''; draft.value = ''; source.value = 'all'
   void refresh()
@@ -160,10 +233,10 @@ function syncGitView() {
 }
 
 watch(() => props.initialItems, seed => {
-  if (!usedOnline && view.value === 'explore' && !query.value && source.value === 'all') items.value = seed
+  if (!usedOnline && view.value === 'explore' && !query.value && source.value === 'all' && category.value === 'all') items.value = seed
 }, { immediate: true })
-watch(ranking, () => { void refresh() })
-watch([category, agent, sort, personalQuery], () => { limit.value = 9 })
+watch(ranking, () => { if (view.value === 'trending') void refresh() })
+watch([agent, sort, personalQuery], () => { limit.value = initialVisible })
 watch(() => [props.gitRevision, props.browseGit], syncGitView)
 onMounted(() => {
   active = true
@@ -217,10 +290,10 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
     </div>
 
     <div class="category-toolbar">
-      <CategoryBar v-model="category" />
+      <CategoryBar :model-value="category" @update:model-value="switchCategory" />
       <label v-if="view !== 'trending'" class="field-select catalog-sort"><ListFilter :size="16" aria-hidden="true" />
         <select v-model="sort" aria-label="技能排序">
-          <option value="recommended">{{ view === 'favorites' ? '最近收藏' : view === 'recent' ? '最近查看' : '推荐排序' }}</option>
+          <option value="recommended">{{ view === 'favorites' ? '最近收藏' : view === 'recent' ? '最近查看' : '热门推荐' }}</option>
           <option value="name">按名称</option>
         </select>
       </label>
@@ -255,7 +328,6 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
         <span class="status-dot" :data-warn="Boolean(incomplete.length)"></span>
         {{ view === 'favorites' ? '我的收藏' : view === 'recent' ? '最近查看' : direct ? '链接结果'
           : view === 'trending' ? (gitView ? '按本机成功安装次数排名' : '当前结果排行') : (query ? '搜索结果' : '技能目录') }}
-        <template v-if="rows.length"> · {{ rows.length }} 项</template>
       </span>
       <details v-if="incomplete.length" class="source-note">
         <summary>来源状态</summary>
@@ -268,11 +340,13 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
     </div>
 
     <p v-if="error && !personalView" class="notice notice--error" role="alert">{{ error }}</p>
-    <div v-if="rows.length" class="skill-grid" :aria-busy="visibleLoading" :key="view + sourceFilter + query">
+    <div v-if="rows.length" class="skill-grid" :aria-busy="visibleLoading || loadingMore" :key="view + sourceFilter + query">
       <SkillCard v-for="(row, index) in rows.slice(0, limit)" :key="row.skill.id" :skill="row.skill" :category="row.category"
         :metric="row.metric" :index="index" :rank="view === 'trending' ? index + 1 : undefined"
         :favorite="favoriteIds.has(row.skill.id)" :saving-favorite="savingFavorite"
-        @open="emit('open', $event)" @favorite="emit('favorite', row.skill, $event)" />
+        :quick-installing="quickInstalling === row.skill.id"
+        :quick-target-name="row.skill.agents.some(id => agentNames[id] === quickTargetName) ? quickTargetName : ''"
+        @open="emit('open', $event)" @favorite="emit('favorite', row.skill, $event)" @quick-install="emit('quickInstall', row.skill)" />
     </div>
     <div v-else-if="visibleLoading" class="skill-grid" aria-hidden="true">
       <div v-for="index in 6" :key="index" class="placeholder-card glass-panel"><span></span><i></i><i></i></div>
@@ -286,11 +360,15 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
     <div v-else class="empty glass-panel">
       <Search :size="26" :stroke-width="1.5" /><h2>没有匹配的技能</h2>
       <p v-if="gitView && !query && agent === 'all' && category === 'all'">连接仓库并拉取后，可以在这里查看技能和本机安装量。</p>
+      <p v-else-if="sourceFilter === 'skillsmp' && !query && category === 'all'">输入关键词查询 SkillsMP 的技能目录。</p>
+      <p v-else-if="hasSourcePages">继续加载可查看后续页面。</p>
       <p v-else>{{ incomplete.length ? '可以重试来源，或调整目前的筛选。' : '试试其他关键词，或清除筛选条件。' }}</p>
       <ActionButton v-if="gitView && !query && agent === 'all' && category === 'all'" @click="emit('manageGit')">连接 Git 仓库</ActionButton>
       <ActionButton v-else @click="reset">清除筛选</ActionButton>
     </div>
-    <div v-if="rows.length > limit" class="load-row"><ActionButton mode="quiet" :icon="ArrowDown" @click="limit += 9">加载更多</ActionButton></div>
+    <div v-if="rows.length > limit || hasSourcePages" class="load-row">
+      <ActionButton mode="quiet" :icon="ArrowDown" :busy="loadingMore" :disabled="visibleLoading" @click="loadMore">加载更多</ActionButton>
+    </div>
     <div v-if="direct && !personalView && rows.length" class="load-row"><ActionButton mode="quiet" :icon="ArrowUpRight" @click="reset">返回技能目录</ActionButton></div>
   </section>
 </template>

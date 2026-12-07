@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { ArrowUpRight, Check, FolderOpen, Palette, RefreshCw } from '@lucide/vue'
+import { ArrowDownToLine, ArrowUpRight, Check, FolderOpen, Palette, RefreshCw } from '@lucide/vue'
 import ActionButton from '../components/ActionButton.vue'
 import GlassGlyph from '../components/GlassGlyph.vue'
 import GitRepositories from '../components/GitRepositories.vue'
 import SoftwareUpdate from '../components/SoftwareUpdate.vue'
 import { defaultThemeColor } from '../theme'
-import { agentIds, agentNames, agentTones, formatDate, sourceIds, sources, type Locations, type SettingsTab, type SourceStatus } from '../types'
+import { agentIds, agentNames, agentTones, formatDate, sourceIds, sources, usableInstallTarget, type Locations, type SettingsTab, type SourceStatus } from '../types'
 
 defineProps<{ locations: Locations | null; statuses: SourceStatus[]; loading: boolean; checkingSources: boolean; version: string; themeColor: string; themeBusy: boolean }>()
-const emit = defineEmits<{ choose: [key: string]; reset: [key: string]; check: []; scan: []; external: [url: string]; gitChanged: []; browseGit: []; theme: [color: string] }>()
+const emit = defineEmits<{ choose: [key: string]; reset: [key: string]; check: []; scan: []; external: [url: string]; gitChanged: []; browseGit: []; theme: [color: string]; quickTarget: [id: string | null] }>()
 const tab = defineModel<SettingsTab>({ required: true })
 const themePresets = [
   { name: '雾紫', color: defaultThemeColor }, { name: '冰蓝', color: '#6caeea' },
@@ -37,6 +37,16 @@ const targetStatus = { present: '目录可用', creatable: '安装时创建', un
       <ActionButton v-else-if="tab === 'sources'" :icon="RefreshCw" :busy="checkingSources" @click="emit('check')">检查连接</ActionButton>
     </div>
     <template v-if="tab === 'agents'">
+      <article class="glass-panel location-card theme-settings">
+        <div class="location-title"><ArrowDownToLine :size="19" /><h2>默认下载安装应用</h2></div>
+        <label class="field-select">
+          <select aria-label="默认下载安装应用" :value="locations?.quickTarget ?? ''" :disabled="loading"
+            @change="emit('quickTarget', ($event.target as HTMLSelectElement).value || null)">
+            <option value="">每次选择应用</option>
+            <option v-for="target in locations?.targets.filter(usableInstallTarget)" :key="target.id" :value="target.id">{{ target.agentName }} · {{ target.scope }}</option>
+          </select>
+        </label>
+      </article>
       <article class="glass-panel location-card theme-settings">
         <div class="location-title"><Palette :size="19" /><h2>主题色</h2></div>
         <div class="theme-choices" aria-label="主题色预设">

@@ -14,7 +14,8 @@ const rendererFile = path.join(__dirname, '..', 'dist', 'index.html')
 const iconDirectory = app.isPackaged ? process.resourcesPath : path.join(__dirname, '..', 'build')
 const windowIcon = path.join(iconDirectory, 'icon.png')
 const devOrigin = !app.isPackaged && process.env.SKILL_DOCK_DEV === '1' ? 'http://127.0.0.1:5173' : null
-const allowedSites = new Set(['github.com', 'claude.com', 'claude.ai', 'code.claude.com', 'chatgpt.com', 'clawhub.ai', 'skills.sh', 'learn.chatgpt.com', 'docs.openclaw.ai', 'antigravity.google'])
+const allowedSites = new Set(['github.com', 'claude.com', 'claude.ai', 'code.claude.com', 'chatgpt.com', 'clawhub.ai', 'skills.sh', 'learn.chatgpt.com', 'docs.openclaw.ai', 'antigravity.google',
+  'skillsmp.com', 'www.skillsmp.com', 'skillhub.cn', 'www.skillhub.cn'])
 const currentAgents = rows => rows.map(item => ({ ...item, agents: expandAgents(item.agents) }))
 let mainWindow
 let tray
@@ -72,7 +73,7 @@ function registerHandlers(store, catalog, skills, gitSources, recovery, updates)
       store.set('themeColor', normalized)
       return normalized
     },
-    search: ({ query, source, force }) => catalog.find(query, source, force === true),
+    search: ({ query, source, force, category, rank, next }) => catalog.find(query, source, force === true, { category, rank, next }),
     remoteDetail: id => skills.remoteDetail(id),
     setFavorite(id, enabled) {
       if (typeof enabled !== 'boolean') throw new Error('收藏状态无效。')
@@ -121,6 +122,8 @@ function registerHandlers(store, catalog, skills, gitSources, recovery, updates)
       return true
     },
     targets: () => skills.locations(),
+    quickInstall: (id, target, remember) => skills.quickInstall(id, target, remember === true),
+    setQuickTarget: id => skills.setQuickTarget(id),
     async chooseLocation(key) {
       if (!['project', 'workspace'].includes(key) && !skills.targetKeys.has(key)) throw new Error('无效的安装位置。')
       const result = await dialog.showOpenDialog(mainWindow, {

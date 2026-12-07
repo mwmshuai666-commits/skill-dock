@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('skillDock', {
     return () => ipcRenderer.removeListener('dock:app-update', handler)
   },
   targets: () => call('targets'),
+  quickInstall: (id, target, remember) => call('quickInstall', id, target, remember),
+  setQuickTarget: id => call('setQuickTarget', id),
   chooseLocation: key => call('chooseLocation', key),
   resetLocation: key => call('resetLocation', key),
   chooseInstallFolder: (token, targetId, folder) => call('chooseInstallFolder', token, targetId, folder),

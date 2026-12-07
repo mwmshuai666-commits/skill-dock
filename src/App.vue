@@ -7,6 +7,7 @@ import DetailSheet from './components/DetailSheet.vue'
 import DockNav from './components/DockNav.vue'
 import ImportDialog from './components/ImportDialog.vue'
 import InstallDialog from './components/InstallDialog.vue'
+import QuickInstallDialog from './components/QuickInstallDialog.vue'
 import ModalFrame from './components/ModalFrame.vue'
 import DiscoverPage from './pages/DiscoverPage.vue'
 import InstalledPage from './pages/InstalledPage.vue'
@@ -14,8 +15,8 @@ import LibraryPage from './pages/LibraryPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
 import { defaultThemeColor, themeColorKey } from './theme'
 import {
-  errorMessage, installAgentLabel, type BundleDetail, type Detail, type InstallRecord, type LibraryEntry,
-  type Locations, type Page, type SettingsTab, type Skill, type SourceStatus,
+  errorMessage, installAgentLabel, usableInstallTarget, type BundleDetail, type Detail, type InstallRecord, type LibraryEntry,
+  type Locations, type Page, type SettingsTab, type Skill, type SourceStatus, type Target,
 } from './types'
 
 const page = ref<Page>('discover')
@@ -45,7 +46,12 @@ const recordsLoading = ref(false)
 const recordsError = ref('')
 const warnings = ref<string[]>([])
 
-const panel = ref<'detail' | 'import' | 'install' | 'remove' | null>(null)
+const panel = ref<'detail' | 'import' | 'install' | 'quick-install' | 'remove' | null>(null)
+const quickInstalling = ref('')
+const pendingQuick = shallowRef<Skill | null>(null)
+const quickTargets = shallowRef<Target[]>([])
+const quickError = ref('')
+const quickTargetName = computed(() => locations.value?.targets.find(target => target.id === locations.value?.quickTarget)?.agentName ?? '')
 const detail = shallowRef<Detail | null>(null)
 const selected = shallowRef<Skill | null>(null)
 const installing = computed(() => detail.value?.kind === 'bundle' ? detail.value : null)
@@ -93,6 +99,10 @@ async function changeLocation(key: string, reset = false) {
     if (next) { locations.value = next; announce('安装位置已更新') }
   } catch (cause) { announce(errorMessage(cause), true) }
 }
+async function changeQuickTarget(id: string | null) {
+  try { locations.value = await request('setQuickTarget', id) }
+  catch (cause) { announce(errorMessage(cause), true) }
+}
 async function loadLibrary() {
   libraryLoading.value = true
   libraryError.value = ''
@@ -131,6 +141,7 @@ onMounted(async () => {
     version.value = data.version
     applyTheme(data.themeColor)
     if (data.repair.length) startup.value = data.repair.join('\n')
+    locations.value = await request('targets')
   } catch (cause) { startup.value = errorMessage(cause) }
 })
 onBeforeUnmount(() => clearTimeout(feedbackTimeout))
@@ -179,6 +190,45 @@ async function recordView(skill: Skill) {
 function openRemote(skill: Skill) {
   void recordView(skill)
   void loadDetail(() => request('remoteDetail', skill.id), skill)
+}
+async function installDirectly(skill: Skill, target: string, remember = false) {
+  const result = await request('quickInstall', skill.id, target, remember)
+  if (result.status === 'error') throw new Error(result.message)
+  if (remember && locations.value) locations.value = { ...locations.value, quickTarget: target }
+  if (panel.value === 'quick-install') closePanel()
+  if (skill.sources.includes('git-connected')) gitChanged()
+  if (page.value === 'installed') void scanRecords()
+  announce(result.status === 'unchanged' ? result.message : '已安装到 ' + result.label)
+}
+
+async function beginQuickInstall(skill: Skill) {
+  if (quickInstalling.value) return
+  quickInstalling.value = skill.id
+  quickError.value = ''
+  try {
+    const current = await request('targets')
+    locations.value = current
+    const candidates = current.targets.filter(target => usableInstallTarget(target) && skill.agents.includes(target.agent))
+    const preferred = candidates.find(target => target.id === current.quickTarget)
+    if (preferred) await installDirectly(skill, preferred.id)
+    else if (candidates.length === 1 && candidates[0].detected) await installDirectly(skill, candidates[0].id)
+    else {
+      pendingQuick.value = skill
+      quickTargets.value = candidates
+      panel.value = 'quick-install'
+    }
+  } catch (cause) { announce(errorMessage(cause), true) }
+  finally { quickInstalling.value = '' }
+}
+
+async function confirmQuickInstall(target: string, remember: boolean) {
+  const skill = pendingQuick.value
+  if (!skill || quickInstalling.value) return
+  quickInstalling.value = skill.id
+  quickError.value = ''
+  try { await installDirectly(skill, target, remember) }
+  catch (cause) { quickError.value = errorMessage(cause) }
+  finally { quickInstalling.value = '' }
 }
 async function setFavorite(skill: Skill, enabled: boolean) {
   if (savingFavorite.value) return
@@ -270,13 +320,14 @@ async function removeSkill() {
         <KeepAlive>
           <DiscoverPage v-if="page === 'discover'" :initial-items="initialItems" :favorites="favorites" :recently-viewed="recentlyViewed"
             :saving-favorite="savingFavorite" :git-revision="gitCatalogRevision" :browse-git="browseGitRequests"
+            :quick-installing="quickInstalling" :quick-target-name="quickTargetName" @quick-install="beginQuickInstall"
             @open="openRemote" @favorite="setFavorite" @import="panel = 'import'" @statuses="updateStatuses" @manage-git="manageGit" />
           <LibraryPage v-else-if="page === 'library'" :entries="library" :loading="libraryLoading" :error="libraryError" @open="openLibrary" @retry="loadLibrary" @import="panel = 'import'" />
           <InstalledPage v-else-if="page === 'installed'" :records="records" :loading="recordsLoading" :error="recordsError" :warnings="warnings"
             @refresh="scanRecords" @discover="page = 'discover'" @update="showUpdate" @remove="askRemove" @folder="openFolder" @copy-path="copyPath" />
           <SettingsPage v-else v-model="settingsTab" :locations="locations" :statuses="statuses" :loading="checkingLocations" :checking-sources="checkingSources" :version="version" :theme-color="themeColor" :theme-busy="themeBusy"
             @choose="changeLocation" @reset="changeLocation($event, true)" @check="testSources" @scan="refreshLocations" @external="openExternal"
-            @git-changed="gitChanged" @browse-git="browseGit" @theme="changeTheme" />
+            @git-changed="gitChanged" @browse-git="browseGit" @theme="changeTheme" @quick-target="changeQuickTarget" />
         </KeepAlive>
       </div>
     </main>
@@ -288,6 +339,8 @@ async function removeSkill() {
   <ImportDialog v-if="panel === 'import'" @close="closePanel" @saved="saved" />
   <InstallDialog v-if="panel === 'install' && installing" :detail="installing" @close="closePanel" @back="panel = 'detail'" @records="showRecords"
     @installed="completedInstall" />
+  <QuickInstallDialog v-if="panel === 'quick-install' && pendingQuick" :skill="pendingQuick" :targets="quickTargets"
+    :busy="!!quickInstalling" :error="quickError" @close="closePanel" @install="confirmQuickInstall" />
   <ModalFrame v-if="panel === 'remove' && pendingRemoval" :title="'卸载 ' + pendingRemoval.title" :busy="removalBusy" @close="closePanel">
     <p>{{ installAgentLabel(pendingRemoval) }} · {{ pendingRemoval.sharedAgents ? '共享项目目录' : pendingRemoval.scope }}</p>
     <code class="block-path">{{ pendingRemoval.path }}</code>
