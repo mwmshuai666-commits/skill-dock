@@ -103,6 +103,7 @@ function createStore(root) {
   return {
     get(id) { const row = statements.getSetting.get(id); return row ? JSON.parse(row.value) : null },
     set(id, value) { statements.setSetting.run(id, JSON.stringify(value)) },
+    checkpoint: () => db.exec('PRAGMA wal_checkpoint(FULL)'),
     getBundle: hash => parse(statements.getBundle.get(hash)),
     saveBundle, loadBundle,
     library: () => all(statements.listLibrary),

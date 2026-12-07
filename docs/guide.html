@@ -22,12 +22,13 @@
     <aside class="guide-nav">
       <nav aria-label="指南目录">
         <a href="#install">安装桌面应用</a><a href="#discover">发现与筛选</a><a href="#library">整理本地库</a>
-        <a href="#paths">目标和安装目录</a><a href="#maintain">维护已安装技能</a><a href="#git">连接私有 Git</a>
+        <a href="#paths">目标和安装目录</a><a href="#desktop-import">导入桌面应用</a><a href="#software-updates">在线更新软件</a>
+        <a href="#maintain">维护已安装技能</a><a href="#git">连接私有 Git</a>
         <a href="#troubleshoot">排查常见问题</a>
       </nav>
     </aside>
     <main class="guide-main" id="main">
-      <header class="guide-title"><p class="kicker">Skill Dock · v0.2.6</p><h1>使用指南</h1>
+      <header class="guide-title"><p class="kicker">Skill Dock</p><h1>使用指南</h1>
         <p>从第一次安装开始，找技能、保存副本，再给你的智能体配置一个可用的技能目录。</p>
       </header>
       <section id="install">
@@ -37,7 +38,7 @@
           <li>运行安装向导，选择安装范围。「选定安装位置」可填写例如 <code>D:\工具\技能坞</code>，也可点「浏览」。使用新目录、空目录或技能坞现有的安装目录。</li>
           <li>第一次打开后，在「设置 → 智能体与工作区」确认本机目录。有项目级安装需求时，先选择项目根目录。</li>
         </ol>
-        <a class="button primary" href="https://github.com/mwmshuai666-commits/skill-dock/releases/tag/v0.2.6">查看安装包与校验文件</a>
+        <a class="button primary" href="https://github.com/mwmshuai666-commits/skill-dock/releases/latest">查看安装包与校验文件</a>
       </section>
       <section id="discover">
         <h2>发现与筛选</h2>
@@ -65,6 +66,7 @@
               <tr><th scope="row">Codex</th><td>用户级、项目级</td><td><code>%USERPROFILE%\.agents\skills</code><br><code>&lt;项目&gt;\.agents\skills</code></td></tr>
               <tr><th scope="row">Claude Code</th><td>用户级、项目级</td><td><code>%USERPROFILE%\.claude\skills</code><br><code>&lt;项目&gt;\.claude\skills</code></td></tr>
               <tr><th scope="row">OpenClaw</th><td>共享级、工作区</td><td><code>%USERPROFILE%\.openclaw\skills</code><br><code>&lt;工作区&gt;\skills</code></td></tr>
+              <tr><th scope="row">Antigravity</th><td>全局、项目级</td><td><code>%USERPROFILE%\.gemini\config\skills</code><br><code>&lt;项目&gt;\.agents\skills</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -74,6 +76,25 @@
           <li>查看「将安装到」的完整路径。以 <code>pdf</code> 为例，选择技能根目录 <code>D:\AI\skills</code> 后，完整路径为 <code>D:\AI\skills\pdf</code>。</li>
         </ol>
         <p>自定义目录只用于本次安装。长期使用的目录可在设置里配置对应预设范围。目标智能体需读取所选目录，刷新或重启方式取决于智能体。</p>
+        <p>同一项目的 <code>.agents\skills</code> 可供 Codex 与 Antigravity 共用。「已安装」中会显示一条共享记录。<a href="https://antigravity.google/docs/skills/">Antigravity 技能目录说明</a></p>
+      </section>
+      <section id="desktop-import">
+        <h2>导入 ChatGPT、Claude 和 Marvis</h2>
+        <p>从技能详情打开「选择安装目标 → 桌面应用导入」。点击「导出上传用 ZIP」，然后打开目标平台的技能页。ZIP 中保留技能文件夹及其资源。</p>
+        <dl class="guide-details">
+          <dt>ChatGPT 桌面版</dt><dd>支持上传技能的工作区可在「插件 → Skills → 添加」从电脑上传 ZIP。已有 Claude Code 或 Cowork 技能时，可通过桌面版「设置 → 导入」迁移。<a href="https://learn.chatgpt.com/docs/import">桌面版导入说明</a> · <a href="https://help.openai.com/en/articles/20001066-skills-in-chatgpt">工作区上传说明</a></dd>
+          <dt>Claude 桌面版</dt><dd>启用代码执行与文件创建，在「Customize → Skills → ＋ → Create skill」上传 ZIP。<a href="https://support.claude.com/en/articles/12512180-use-skills-in-claude">Claude 技能说明</a></dd>
+          <dt>Marvis（马维斯）</dt><dd>点击「导出技能文件夹」，选择存放位置。打开 Marvis 的「技能 → 导入文件夹」，选择与技能同名的目录。</dd>
+        </dl>
+      </section>
+      <section id="software-updates">
+        <h2>在线更新技能坞</h2>
+        <ol>
+          <li>打开「设置 → 关于与更新 → 检查更新」。</li>
+          <li>看到新版本后，可查看更新说明，再点击「下载更新」。</li>
+          <li>校验完成后点击「重启并安装」并确认。程序会在原软件目录安装新版本。</li>
+        </ol>
+        <p>v0.2.6 或更早的版本需要先手动下载新版安装包，沿用原来的安装范围和目录覆盖安装。<a href="https://github.com/mwmshuai666-commits/skill-dock/releases/latest">获取最新正式版</a></p>
       </section>
       <section id="maintain">
         <h2>维护已安装技能</h2>

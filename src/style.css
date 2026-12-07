@@ -417,8 +417,18 @@ select option { background: var(--surface); color: var(--ink); }
 .status-pill:is([data-state="blocked"], [data-state="unavailable"]) { color: var(--red); background: #d4789221; }
 .status-pill[data-state="update"] { color: var(--theme-highlight); background: var(--frost-active); }
 .settings-tabs { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
-.settings-segments .segment-glider { width: calc((100% - 14px) / 3); }
+.settings-segments .segment-glider { width: calc((100% - 17px) / 4); }
 .settings-segments[data-active="git"] .segment-glider { transform: translateX(calc(200% + 6px)); }
+.settings-segments[data-active="about"] .segment-glider { transform: translateX(calc(300% + 9px)); }
+.software-update { display: grid; gap: 13px; max-width: 760px; }
+.software-update__head, .software-update__progress { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.software-update__progress progress { flex: 1; min-width: 100px; height: 9px; border: 0; border-radius: 999px; overflow: hidden; }
+.software-update__progress progress::-webkit-progress-bar { background: var(--frost-active); }
+.software-update__progress progress::-webkit-progress-value { background: var(--accent); border-radius: 999px; }
+.software-update__progress span { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+.software-update__notes { border: 1px solid var(--line); padding: 9px 12px; border-radius: 12px; }
+.software-update__notes summary { cursor: pointer; }
+.software-update__notes p { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .location-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 15px; }
 .location-card { padding: 17px; min-width: 0; }.location-title { display: flex; align-items: center; gap: 8px; color: var(--accent); }.location-title h2 { color: var(--ink); font-size: 16px; }
 .path-text { color: var(--muted); font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; min-width: 0; }
@@ -520,6 +530,12 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent);
 .import-candidate summary { display: list-item; padding-top: 5px; margin-left: 6px; font-size: 12px; color: var(--accent); cursor: pointer; }
 .import-readme { max-height: 210px; overflow: auto; margin-top: 8px; }
 .install-options { display: grid; gap: 8px; }
+.install-modes { margin-bottom: 13px; }
+.install-modes[data-active="desktop"] .segment-glider { transform: translateX(calc(100% + 3px)); }
+.desktop-import__card { display: grid; gap: 9px; }
+.desktop-import__card h3 { font-size: 15px; color: var(--ink); }
+.desktop-import__card p { font-size: 13px; }
+.desktop-import__card .path-text { font-size: 12px; user-select: text; }
 .install-target, .install-result { border-radius: 16px; padding: 9px 12px; }
 .install-target__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .install-directory-actions { display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex-wrap: wrap; }

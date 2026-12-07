@@ -3,10 +3,11 @@ import { ArrowLeft, ArrowRight, Check, CircleAlert, FolderOpen, RefreshCw } from
 import { computed, onMounted, reactive, ref, useId } from 'vue'
 import { request } from '../api'
 import ActionButton from './ActionButton.vue'
+import DesktopSkillImport from './DesktopSkillImport.vue'
 import GlassGlyph from './GlassGlyph.vue'
 import ModalFrame from './ModalFrame.vue'
 import StepTrack from './StepTrack.vue'
-import { agentNames, errorMessage, type Agent, type BundleDetail, type ChosenInstallFolder, type InstallResult, type Target } from '../types'
+import { agentNames, agentTones, errorMessage, type Agent, type BundleDetail, type ChosenInstallFolder, type InstallResult, type Target } from '../types'
 
 const props = defineProps<{ detail: BundleDetail }>()
 const emit = defineEmits<{ close: []; back: []; installed: []; records: [] }>()
@@ -22,6 +23,8 @@ const result = ref<InstallResult[] | null>(null)
 const busy = ref(false)
 const loading = ref(false)
 const error = ref('')
+const mode = ref<'local' | 'desktop'>('local')
+const canImport = computed(() => !props.detail.update && props.detail.agents.includes('antigravity') && props.detail.agents.includes('codex'))
 const agents = computed(() => props.detail.update ? [props.detail.update.target.agent] : props.detail.agents)
 const failed = computed(() => result.value?.filter(row => row.status === 'error') ?? [])
 const usable = (target: Target) => target.state === 'present' || target.state === 'creatable'
@@ -127,10 +130,15 @@ onMounted(load)
 </script>
 
 <template>
-  <ModalFrame :title="(detail.update ? '更新 ' : '安装 ') + detail.name" :busy="busy" @close="emit('close')">
-    <StepTrack :labels="['智能体与目录', '安装结果']" :current="result ? 1 : 0" />
-    <p v-if="error" class="notice notice--error" role="alert">{{ error }}</p>
-    <div v-if="loading" class="reading-state"><span class="spinner"></span>正在检测安装目录</div>
+  <ModalFrame :title="(detail.update ? '更新 ' : '安装或导入 ') + detail.name" :busy="busy" @close="emit('close')">
+    <div v-if="canImport && !result" class="segmented install-modes" :data-active="mode" aria-label="技能安装方式">
+      <span class="segment-glider" aria-hidden="true"></span>
+      <button type="button" :aria-pressed="mode === 'local'" :disabled="busy" @click="mode = 'local'">本地安装</button>
+      <button type="button" :aria-pressed="mode === 'desktop'" :disabled="busy" @click="mode = 'desktop'">桌面应用导入</button>
+    </div>
+    <StepTrack v-else :labels="['智能体与目录', '安装结果']" :current="result ? 1 : 0" />
+    <p v-if="error && mode === 'local'" class="notice notice--error" role="alert">{{ error }}</p>
+    <div v-if="loading && mode === 'local'" class="reading-state"><span class="spinner"></span>正在检测安装目录</div>
     <div v-else-if="result" class="install-options" aria-live="polite">
       <div v-for="row in result" :key="row.targetId" class="glass-panel install-result">
         <span class="result-icon" :data-result="row.status"><CircleAlert v-if="row.status === 'error'" :size="20" /><Check v-else :size="20" /></span>
@@ -138,13 +146,15 @@ onMounted(load)
         <span class="status-pill" :data-state="row.status === 'error' ? 'blocked' : 'installed'">{{ row.message }}</span>
       </div>
     </div>
-    <div v-else class="install-options">
+    <template v-else>
+    <DesktopSkillImport v-if="canImport" v-show="mode === 'desktop'" v-model:busy="busy" :token="detail.token" />
+    <div v-show="mode === 'local'" class="install-options">
       <p v-if="!detail.update" class="muted install-guide">勾选智能体，可使用预设目录或选择「自定义目录」。新目录会在安装时创建。</p>
       <div v-for="agent in agents" :key="agent" class="glass-panel install-target" :data-checked="!!checked[agent]">
         <div class="install-target__row">
           <label class="install-check">
             <input v-model="checked[agent]" type="checkbox" :aria-label="'安装到 ' + agentNames[agent]" :disabled="busy || !!detail.update || !options(agent).length" />
-            <GlassGlyph icon="layers" :tone="agent === 'claude' ? 'amber' : agent === 'openclaw' ? 'mint' : 'violet'" size="sm" />
+            <GlassGlyph icon="layers" :tone="agentTones[agent]" size="sm" />
             <b>{{ agentNames[agent] }}</b>
           </label>
           <div v-if="selectedTarget(agent)" class="install-directory-actions">
@@ -176,6 +186,7 @@ onMounted(load)
       </div>
       <p v-if="detail.update" class="notice">{{ detail.update.current }} → {{ detail.displayVersion }}</p>
     </div>
+    </template>
     <template #footer>
       <template v-if="result">
         <ActionButton v-if="failed.length && !detail.update" :icon="ArrowLeft" :disabled="busy" @click="result = null">调整目录</ActionButton>
@@ -184,7 +195,7 @@ onMounted(load)
       </template>
       <template v-else>
         <ActionButton :icon="ArrowLeft" :disabled="busy" @click="emit('back')">返回详情</ActionButton>
-        <ActionButton mode="primary" :icon="ArrowRight" :busy="busy" :disabled="loading || !canInstall" @click="run()">
+        <ActionButton v-if="mode === 'local'" mode="primary" :icon="ArrowRight" :busy="busy" :disabled="loading || !canInstall" @click="run()">
           {{ detail.update ? '更新技能' : (chosenTargets.length ? '安装到 ' + chosenTargets.length + ' 个目标' : '安装技能') }}
         </ActionButton>
       </template>

@@ -1,6 +1,6 @@
 import type {
   BundleDetail, Detail, ImportChoice, InstallRecord, InstallResult, LibraryEntry, Locations,
-  PreparedImport, SearchResult, Skill, Source, ChosenInstallFolder, GitRepo, GitRepoForm,
+  PreparedImport, SearchResult, Skill, Source, ChosenInstallFolder, GitRepo, GitRepoForm, AppUpdateState,
 } from './types'
 
 interface Operations {
@@ -15,7 +15,13 @@ interface Operations {
   saveImports: (choices: ImportChoice[]) => LibraryEntry[]
   library: () => LibraryEntry[]
   libraryDetail: (id: string, revision?: string) => BundleDetail
-  exportBundle: (token: string) => string | null
+  exportBundle: (token: string, folderLayout?: boolean) => string | null
+  exportFolder: (token: string) => string | null
+  openMarvis: () => boolean
+  appUpdateState: () => AppUpdateState
+  checkAppUpdate: () => AppUpdateState
+  downloadAppUpdate: () => AppUpdateState
+  installAppUpdate: () => AppUpdateState
   targets: () => Locations
   chooseLocation: (key: string) => Locations | null
   resetLocation: (key: string) => Locations
@@ -38,7 +44,9 @@ interface Operations {
 }
 
 type Response<T> = { value: T } | { error: string }
-type Bridge = { [K in keyof Operations]: (...args: Parameters<Operations[K]>) => Promise<Response<ReturnType<Operations[K]>>> }
+type Bridge = {
+  [K in keyof Operations]: (...args: Parameters<Operations[K]>) => Promise<Response<ReturnType<Operations[K]>>>
+} & { onAppUpdate: (listener: (state: AppUpdateState) => void) => () => void }
 
 declare global {
   interface Window { skillDock?: Bridge }

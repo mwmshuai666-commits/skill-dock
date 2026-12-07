@@ -7,9 +7,9 @@ const { createHash, randomUUID } = require('node:crypto')
 const {
   readImport, readFolder, summarize, statOrNull, writeFolder, writeZip, validName, parseSkill,
 } = require('./bundles.cjs')
-const { agents } = require('./catalog.cjs')
+const { agents, expandAgents } = require('./catalog.cjs')
 
-const names = { codex: 'Codex', claude: 'Claude Code', openclaw: 'OpenClaw' }
+const names = { codex: 'Codex', claude: 'Claude Code', openclaw: 'OpenClaw', antigravity: 'Antigravity' }
 const samePath = (a, b) => {
   const left = path.resolve(a)
   const right = path.resolve(b)
@@ -23,8 +23,20 @@ const targets = [
   ['claude-project', 'claude', '项目级', ['.claude', 'skills']],
   ['openclaw-user', 'openclaw', '共享级', ['skills']],
   ['openclaw-workspace', 'openclaw', '工作区', ['skills']],
+  ['antigravity-user', 'antigravity', '全局', ['.gemini', 'config', 'skills']],
+  ['antigravity-project', 'antigravity', '项目级', ['.agents', 'skills']],
 ]
 const targetKeys = new Set(targets.map(([id]) => id))
+const sharedProjectAgents = ['codex', 'antigravity']
+
+function isSharedProjectRoot(root) {
+  return samePath(root, path.join(path.dirname(path.dirname(root)), '.agents', 'skills'))
+}
+
+function withSharedProject(record) {
+  return sharedProjectAgents.includes(record.agent) && isSharedProjectRoot(record.root)
+    ? { ...record, sharedAgents: sharedProjectAgents } : record
+}
 
 function validPath(configured, fallback) {
   return typeof configured === 'string' && path.isAbsolute(configured) && !configured.startsWith('\\\\.\\')
@@ -60,6 +72,7 @@ function availableAgents(bundle, item) {
   const reservedClaude = ['synced', 'anthropic-skills'].includes(bundle.name)
   if (/for openclaw only|only (?:works|runs) (?:on|in) openclaw|openclaw only/i.test(notes + '\n' + authored)) return ['openclaw']
   if (/for claude code only|claude code only/i.test(notes + '\n' + authored)) return reservedClaude ? [] : ['claude']
+  if (/(?:for )?(?:google )?antigravity only|only (?:works|runs) (?:on|in) (?:google )?antigravity/i.test(notes + '\n' + authored)) return ['antigravity']
   if (item.locator?.kind === 'clawhub') return ['openclaw']
   return agents.filter(agent => agent !== 'claude' || !reservedClaude)
 }
@@ -92,8 +105,10 @@ function createSkillService(store, catalog, { home = os.homedir(), env = process
     const token = randomUUID()
     const { files, ...metadata } = bundle
     const compatible = availableAgents(bundle, detail.item)
+    const supported = expandAgents(detail.item.agents)
     const entry = { ...detail, ...metadata, kind: 'bundle', token,
-      agents: compatible.filter(agent => detail.item.agents.includes(agent)) }
+      item: { ...detail.item, agents: supported },
+      agents: compatible.filter(agent => supported.includes(agent)) }
     boundedSet(tickets, token, entry, 100)
     return entry
   }
@@ -154,7 +169,8 @@ function createSkillService(store, catalog, { home = os.homedir(), env = process
     return store.transact(() => {
       const sameCopy = store.byName(detail.name).find(entry => {
         if (entry.hash !== detail.hash) return false
-        const supported = entry.revisions[0]?.agents ?? availableAgents(bundle, libraryItem(entry))
+        const supported = entry.revisions[0]?.agents
+          ? expandAgents(entry.revisions[0].agents) : availableAgents(bundle, libraryItem(entry))
         return supported.length === detail.agents.length && supported.every(agent => detail.agents.includes(agent))
       })
       return sameCopy ?? saveLibraryBundle(bundle, 'copy', detail.agents)
@@ -214,11 +230,14 @@ function createSkillService(store, catalog, { home = os.homedir(), env = process
     const baseFor = {
       'codex-user': home, 'codex-project': project, 'claude-user': claudeRoot, 'claude-project': project,
       'openclaw-user': clawRoot, 'openclaw-workspace': workspace,
+      'antigravity-user': home, 'antigravity-project': project,
     }
     const detectionTests = {
       codex: [validPath(env.CODEX_HOME, path.join(home, '.codex'))],
       claude: [claudeRoot],
       openclaw: [clawRoot],
+      antigravity: [path.join(home, '.gemini', 'config', 'skills'), path.join(home, '.gemini', 'antigravity'),
+        path.join(validPath(env.LOCALAPPDATA, path.join(home, 'AppData', 'Local')), 'Programs', 'Antigravity')],
     }
     const detected = {}
     await Promise.all(Object.entries(detectionTests).map(async ([agent, locations]) => {
@@ -309,7 +328,7 @@ function createSkillService(store, catalog, { home = os.homedir(), env = process
         const location = path.join(directory, file.name)
         const id = entryId(location)
         const registered = known.get(id)
-        if (registered) continue
+        if (registered || scanned.has(id)) continue
         try {
           const readme = path.join(location, 'SKILL.md')
           const stat = await statOrNull(readme)
@@ -318,9 +337,9 @@ function createSkillService(store, catalog, { home = os.homedir(), env = process
             if (stat.size <= 512 * 1024) {
               try { skill = parseSkill(await fs.readFile(readme)) } catch { /* keep legacy folders visible */ }
             }
-            scanned.set(id, { id, name: skill?.name || file.name, title: skill?.name || file.name, version: skill?.version || '',
+            scanned.set(id, withSharedProject({ id, name: skill?.name || file.name, title: skill?.name || file.name, version: skill?.version || '',
               path: location, root, targetId: target.id, agent: target.agent, agentName: target.agentName,
-              scope: target.scope, managed: false, status: 'external' })
+              scope: target.scope, managed: false, status: 'external' }))
           } else if (file.isDirectory()) await scan(root, location, target, depth + 1, budget)
         } catch (error) {
           if (error.code !== 'ENOENT') warnings.push(target.agentName + ' · ' + error.message)
@@ -347,7 +366,7 @@ function createSkillService(store, catalog, { home = os.homedir(), env = process
         else if (!stat.isDirectory() || stat.isSymbolicLink() || await folderHash(record.path) !== record.hash) status = 'modified'
         else if (record.libraryId && store.getLibrary(record.libraryId)?.hash !== record.hash) status = 'update'
       } catch { status = 'modified' }
-      scanned.set(record.id, { ...record, managed: true, status })
+      scanned.set(record.id, withSharedProject({ ...record, managed: true, status }))
     }
     return { items: [...scanned.values()].sort((a, b) => Number(b.managed) - Number(a.managed) || a.title.localeCompare(b.title)), warnings: [...new Set(warnings)].slice(0, 6) }
   }
@@ -420,13 +439,16 @@ function createSkillService(store, catalog, { home = os.homedir(), env = process
     const live = await statOrNull(destination)
     const currentIsManaged = previous && previous.item.id === entry.item.id
     if (updateId && (!currentIsManaged || id !== updateId)) throw new Error('安装位置或技能名称发生变化，无法自动更新。')
-    if (currentIsManaged && previous.agent !== target.agent) {
+    const sharedProject = isSharedProjectRoot(root) && sharedProjectAgents.includes(previous?.agent) && sharedProjectAgents.includes(target.agent)
+    if (currentIsManaged && previous.agent !== target.agent && !sharedProject) {
       throw new Error('此目录已有 ' + previous.agentName + ' 的安装记录，请选择另一个目录。')
     }
     if (live) {
       if (!live.isDirectory() || live.isSymbolicLink() || !currentIsManaged) throw new Error('已有同名文件或技能。请使用其他安装位置。')
       if (await folderHash(destination) !== previous.hash) throw new Error('现有技能包含本地修改，请先备份并移出该目录。')
-      if (previous.hash === bundle.hash) return { status: 'unchanged', path: destination, message: '此版本已安装' }
+      if (previous.hash === bundle.hash) {
+        return { status: 'unchanged', path: destination, message: sharedProject && previous.agent !== target.agent ? '共享目录已安装' : '此版本已安装' }
+      }
       if (!updateId) throw new Error('已有其他版本，请在「已安装」中确认更新。')
     }
 
@@ -532,20 +554,37 @@ function createSkillService(store, catalog, { home = os.homedir(), env = process
     })
   }
 
-  async function exportBundle(token, destination) {
+  async function exportBundle(token, destination, folderLayout = false) {
     const entry = ticketFor(token)
     const bundle = await store.loadBundle(entry.hash)
     const folder = await fs.mkdtemp(path.join(path.dirname(destination), '.skill-dock-export-'))
     try {
       const temporary = path.join(folder, 'bundle.zip')
-      await writeZip(bundle.files, temporary)
+      await writeZip(bundle.files, temporary, folderLayout ? bundle.name : '')
       await fs.rename(temporary, destination)
     } finally { await cleanStage(folder) }
   }
 
+  async function exportFolder(token, parent) {
+    const entry = ticketFor(token)
+    const bundle = await store.loadBundle(entry.hash)
+    const directory = await fs.realpath(parent)
+    if (!(await ensureRoot(directory))) throw new Error('请选择有效的导出目录。')
+    const destination = path.join(directory, bundle.name)
+    if (await statOrNull(destination)) throw new Error('此位置已有同名文件或文件夹，请选择其他位置。')
+    const stage = await fs.mkdtemp(path.join(directory, '.skill-dock-export-'))
+    try {
+      const exported = path.join(stage, bundle.name)
+      await writeFolder(bundle.files, exported)
+      await fs.rename(exported, destination)
+      return destination
+    } finally { await cleanStage(stage) }
+  }
+
   return {
-    prepareImport, saveImports, library: store.library, libraryDetail, ticketFor, remoteDetail, exportBundle,
+    prepareImport, saveImports, library: store.library, libraryDetail, ticketFor, remoteDetail, exportBundle, exportFolder,
     locations, setLocation, installFolderOptions, chooseInstallFolder, scanInstalled, install, previewUpdate, removeInstall, recoverAll, saveRemote,
+    waitForWrites: () => mutations,
     installedPath: id => (store.getInstall(id) || scanned.get(id))?.path,
     targetKeys,
   }

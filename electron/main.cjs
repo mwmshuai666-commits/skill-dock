@@ -5,15 +5,17 @@ const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { stat } = require('node:fs/promises')
 const { createStore } = require('./storage.cjs')
-const { createCatalog } = require('./catalog.cjs')
+const { createCatalog, expandAgents } = require('./catalog.cjs')
 const { createSkillService } = require('./skills.cjs')
 const { createGitSources } = require('./git-sources.cjs')
+const { createAppUpdates } = require('./app-updates.cjs')
 
 const rendererFile = path.join(__dirname, '..', 'dist', 'index.html')
 const iconDirectory = app.isPackaged ? process.resourcesPath : path.join(__dirname, '..', 'build')
 const windowIcon = path.join(iconDirectory, 'icon.png')
 const devOrigin = !app.isPackaged && process.env.SKILL_DOCK_DEV === '1' ? 'http://127.0.0.1:5173' : null
-const allowedSites = new Set(['github.com', 'claude.com', 'code.claude.com', 'clawhub.ai', 'skills.sh', 'learn.chatgpt.com', 'docs.openclaw.ai'])
+const allowedSites = new Set(['github.com', 'claude.com', 'claude.ai', 'code.claude.com', 'chatgpt.com', 'clawhub.ai', 'skills.sh', 'learn.chatgpt.com', 'docs.openclaw.ai', 'antigravity.google'])
+const currentAgents = rows => rows.map(item => ({ ...item, agents: expandAgents(item.agents) }))
 let mainWindow
 let tray
 let quitting = false
@@ -56,10 +58,14 @@ function expectedFrame(frame) {
   try { return new URL(frame.url).origin === devOrigin } catch { return false }
 }
 
-function registerHandlers(store, catalog, skills, gitSources, recovery) {
+function registerHandlers(store, catalog, skills, gitSources, recovery, updates) {
   const handlers = {
     bootstrap: () => ({ items: catalog.initial(), version: app.getVersion(), repair: recovery,
-      themeColor: store.get('themeColor') ?? '#aa91f1', favorites: store.favorites(), recentlyViewed: store.recentlyViewed() }),
+      themeColor: store.get('themeColor') ?? '#aa91f1', favorites: currentAgents(store.favorites()), recentlyViewed: currentAgents(store.recentlyViewed()) }),
+    appUpdateState: updates.getState,
+    checkAppUpdate: updates.check,
+    downloadAppUpdate: updates.download,
+    installAppUpdate: updates.install,
     setThemeColor(color) {
       if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) throw new Error('主题色格式无效。')
       const normalized = color.toLowerCase()
@@ -70,9 +76,9 @@ function registerHandlers(store, catalog, skills, gitSources, recovery) {
     remoteDetail: id => skills.remoteDetail(id),
     setFavorite(id, enabled) {
       if (typeof enabled !== 'boolean') throw new Error('收藏状态无效。')
-      return store.setFavorite(catalog.get(id), enabled)
+      return currentAgents(store.setFavorite(catalog.get(id), enabled))
     },
-    recordView: id => store.recordView(catalog.get(id)),
+    recordView: id => currentAgents(store.recordView(catalog.get(id))),
     saveRemote: token => skills.saveRemote(token),
     async importChoose(kind) {
       if (!['file', 'folder'].includes(kind)) throw new Error('请选择文件或目录。')
@@ -88,14 +94,31 @@ function registerHandlers(store, catalog, skills, gitSources, recovery) {
     saveImports: entries => skills.saveImports(entries),
     library: () => skills.library(),
     libraryDetail: (id, revision) => skills.libraryDetail(id, revision),
-    async exportBundle(token) {
+    async exportBundle(token, folderLayout = false) {
       const detail = skills.ticketFor(token)
       const result = await dialog.showSaveDialog(mainWindow, { title: '导出技能 ZIP',
         defaultPath: detail.name + '.zip', filters: [{ name: 'ZIP 文件', extensions: ['zip'] }] })
       if (result.canceled || !result.filePath) return null
       const destination = path.extname(result.filePath).toLowerCase() === '.zip' ? result.filePath : result.filePath + '.zip'
-      await skills.exportBundle(token, destination)
+      await skills.exportBundle(token, destination, folderLayout === true)
       return destination
+    },
+    async exportFolder(token) {
+      skills.ticketFor(token)
+      const result = await dialog.showOpenDialog(mainWindow, {
+        title: '选择技能文件夹的导出位置', buttonLabel: '导出技能文件夹',
+        properties: ['openDirectory', 'createDirectory'],
+      })
+      return result.canceled ? null : skills.exportFolder(token, result.filePaths[0])
+    },
+    async openMarvis() {
+      const installed = await app.getApplicationInfoForProtocol('marvis://').catch(() => null)
+      if (!installed?.path || !/^marvis(?:launcher)?\.exe$/i.test(path.basename(installed.path))) {
+        throw new Error('请打开 Marvis，进入「技能 → 导入文件夹」。')
+      }
+      const error = await shell.openPath(installed.path)
+      if (error) throw new Error('无法打开 Marvis，请从 Windows 开始菜单打开。')
+      return true
     },
     targets: () => skills.locations(),
     async chooseLocation(key) {
@@ -227,7 +250,25 @@ if (!app.requestSingleInstanceLock()) {
     })
     const catalog = createCatalog(store, fetch, gitSources)
     const skills = createSkillService(store, catalog, { trash: location => shell.trashItem(location) })
-    registerHandlers(store, catalog, skills, gitSources, await skills.recoverAll())
+    const updates = createAppUpdates({
+      app,
+      notify: state => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('dock:app-update', state)
+      },
+      confirm: async version => {
+        const { response } = await dialog.showMessageBox(mainWindow, {
+          type: 'question', title: '安装软件更新', message: '重启技能坞并安装 v' + version + '？',
+          detail: '更新会写入现有的软件安装目录。',
+          buttons: ['重启并安装', '稍后'], defaultId: 0, cancelId: 1, noLink: true,
+        })
+        return response === 0
+      },
+      waitForWrites: async () => {
+        await skills.waitForWrites()
+        store.checkpoint()
+      },
+    })
+    registerHandlers(store, catalog, skills, gitSources, await skills.recoverAll(), updates)
     await createWindow()
     app.on('activate', () => {
       if (!BrowserWindow.getAllWindows().length) void createWindow()

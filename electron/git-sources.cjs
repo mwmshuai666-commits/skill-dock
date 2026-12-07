@@ -5,9 +5,9 @@ const { createHash, randomUUID } = require('node:crypto')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const { ignoredPath, safePath, parseSkill, makeBundle, statOrNull, MAX_BYTES, MAX_FILES } = require('./bundles.cjs')
+const { agents } = require('./catalog.cjs')
 
 const source = 'git-connected'
-const agents = ['codex', 'claude', 'openclaw']
 const gitHash = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/
 const repoId = /^[a-f0-9-]{36}$/
 const MAX_SKILLS = 300

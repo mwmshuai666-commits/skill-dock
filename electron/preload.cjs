@@ -15,7 +15,18 @@ contextBridge.exposeInMainWorld('skillDock', {
   saveImports: entries => call('saveImports', entries),
   library: () => call('library'),
   libraryDetail: (id, revision) => call('libraryDetail', id, revision),
-  exportBundle: token => call('exportBundle', token),
+  exportBundle: (token, folderLayout) => call('exportBundle', token, folderLayout),
+  exportFolder: token => call('exportFolder', token),
+  openMarvis: () => call('openMarvis'),
+  appUpdateState: () => call('appUpdateState'),
+  checkAppUpdate: () => call('checkAppUpdate'),
+  downloadAppUpdate: () => call('downloadAppUpdate'),
+  installAppUpdate: () => call('installAppUpdate'),
+  onAppUpdate: callback => {
+    const handler = (_event, state) => callback(state)
+    ipcRenderer.on('dock:app-update', handler)
+    return () => ipcRenderer.removeListener('dock:app-update', handler)
+  },
   targets: () => call('targets'),
   chooseLocation: key => call('chooseLocation', key),
   resetLocation: key => call('resetLocation', key),

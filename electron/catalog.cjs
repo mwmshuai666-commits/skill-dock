@@ -4,7 +4,12 @@ const { createHash } = require('node:crypto')
 const { MAX_BYTES, MAX_FILES, ignoredPath, safePath, makeBundle, readZip, findBundles } = require('./bundles.cjs')
 
 const ids = ['anthropic', 'clawhub', 'skills-sh', 'github', 'claude-market', 'git-connected']
-const agents = ['codex', 'claude', 'openclaw']
+const agents = ['codex', 'claude', 'openclaw', 'antigravity']
+function expandAgents(supported) {
+  // Older portable skills had every supported target except the newly added Antigravity.
+  return supported.includes('codex') && supported.includes('openclaw') && !supported.includes('antigravity')
+    ? [...supported, 'antigravity'] : supported
+}
 const hosts = new Set(['api.github.com', 'raw.githubusercontent.com', 'clawhub.ai', 'www.clawhub.ai', 'skills.sh', 'www.skills.sh', 'claude.com'])
 const officialRepo = 'anthropics/skills'
 const marketRepo = 'anthropics/claude-plugins-official'
@@ -209,12 +214,13 @@ function createCatalog(store, request = fetch, connectedGit) {
   const ttl = 15 * 60 * 1000
 
   function remember(items) {
-    for (const item of items) {
+    const updated = items.map(item => ({ ...item, agents: expandAgents(item.agents) }))
+    for (const item of updated) {
       index.delete(item.id)
       index.set(item.id, item)
     }
     while (index.size > 1600) index.delete(index.keys().next().value)
-    return items
+    return updated
   }
 
   async function bytes(raw, limit, accept = 'application/json', timeout = 11000) {
@@ -541,4 +547,4 @@ function createCatalog(store, request = fetch, connectedGit) {
   return { initial, find, get, repositoryItems, fetchSkill }
 }
 
-module.exports = { createCatalog, ids, agents }
+module.exports = { createCatalog, ids, agents, expandAgents }

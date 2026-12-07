@@ -14,7 +14,7 @@ import LibraryPage from './pages/LibraryPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
 import { defaultThemeColor, themeColorKey } from './theme'
 import {
-  errorMessage, type BundleDetail, type Detail, type InstallRecord, type LibraryEntry,
+  errorMessage, installAgentLabel, type BundleDetail, type Detail, type InstallRecord, type LibraryEntry,
   type Locations, type Page, type SettingsTab, type Skill, type SourceStatus,
 } from './types'
 
@@ -289,7 +289,7 @@ async function removeSkill() {
   <InstallDialog v-if="panel === 'install' && installing" :detail="installing" @close="closePanel" @back="panel = 'detail'" @records="showRecords"
     @installed="completedInstall" />
   <ModalFrame v-if="panel === 'remove' && pendingRemoval" :title="'卸载 ' + pendingRemoval.title" :busy="removalBusy" @close="closePanel">
-    <p>{{ pendingRemoval.agentName }} · {{ pendingRemoval.scope }}</p>
+    <p>{{ installAgentLabel(pendingRemoval) }} · {{ pendingRemoval.sharedAgents ? '共享项目目录' : pendingRemoval.scope }}</p>
     <code class="block-path">{{ pendingRemoval.path }}</code>
     <p v-if="removalError" role="alert" class="notice notice--error">{{ removalError }}</p>
     <template #footer><ActionButton :disabled="removalBusy" @click="closePanel">取消</ActionButton>

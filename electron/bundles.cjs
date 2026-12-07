@@ -195,10 +195,12 @@ async function readImport(location) {
   throw new Error('请选择 SKILL.md 或不超过 32 MB 的 ZIP。')
 }
 
-async function writeZip(files, target) {
+async function writeZip(files, target, folder = '') {
   summarize(files)
   const archive = new yazl.ZipFile()
-  for (const [name, bytes] of files) archive.addBuffer(bytes, name, { mode: 0o100644 })
+  if (folder && !validName(folder)) throw new Error('技能文件夹名称无效。')
+  const prefix = folder ? folder + '/' : ''
+  for (const [name, bytes] of files) archive.addBuffer(bytes, prefix + name, { mode: 0o100644 })
   archive.end()
   await pipeline(archive.outputStream, createWriteStream(target, { flags: 'wx' }))
 }

@@ -3,7 +3,7 @@ import { Boxes, Copy, FolderOpen, RefreshCw, Search, Trash2 } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import ActionButton from '../components/ActionButton.vue'
 import GlassGlyph from '../components/GlassGlyph.vue'
-import { agentIds, agentNames, type Agent, type InstallRecord } from '../types'
+import { agentIds, agentNames, installAgentLabel, type Agent, type InstallRecord } from '../types'
 
 const props = defineProps<{ records: InstallRecord[]; loading: boolean; error: string; warnings: string[] }>()
 const emit = defineEmits<{ refresh: []; discover: []; update: [record: InstallRecord]; remove: [record: InstallRecord];
@@ -15,10 +15,10 @@ const status = ref<InstallRecord['status'] | 'all'>('all')
 const sort = ref<'name' | 'recent'>('name')
 const rows = computed(() => {
   const terms = query.value.trim().toLowerCase().split(/\s+/)
-  const matches = props.records.filter(row => (agent.value === 'all' || row.agent === agent.value) &&
+  const matches = props.records.filter(row => (agent.value === 'all' || row.agent === agent.value || row.sharedAgents?.includes(agent.value)) &&
     (managed.value === 'all' || (managed.value === 'managed') === row.managed) &&
     (status.value === 'all' || status.value === row.status) &&
-    terms.every(term => [row.title, row.name, row.path, row.agentName, row.scope, row.version].join(' ').toLowerCase().includes(term)))
+    terms.every(term => [row.title, row.name, row.path, installAgentLabel(row), row.scope, row.version].join(' ').toLowerCase().includes(term)))
   return sort.value === 'recent' ? matches.sort((a, b) => (b.installedAt ?? 0) - (a.installedAt ?? 0)) : matches
 })
 const statusNames = { installed: '已安装', external: '外部安装', update: '可更新', missing: '目录缺失', modified: '本地已修改' }
@@ -62,7 +62,7 @@ function clearFilters() {
       <div class="installed-row table-heading" aria-hidden="true"><span>技能</span><span>智能体 / 范围</span><span>版本</span><span>状态</span><span>操作</span></div>
       <div v-for="row in rows" :key="row.id" class="installed-row">
         <div class="record-skill"><GlassGlyph icon="layers" :tone="tone[row.status]" /><span class="record-copy"><strong>{{ row.title }}</strong><small :title="row.path">{{ row.path }}</small></span></div>
-        <div class="record-target"><b>{{ row.agentName }}</b><small>{{ row.scope }}</small></div>
+        <div class="record-target"><b>{{ installAgentLabel(row) }}</b><small>{{ row.sharedAgents ? '共享项目目录' : row.scope }}</small></div>
         <span class="record-version">{{ row.version || '—' }}</span>
         <span class="status-pill" :data-state="row.status">{{ statusNames[row.status] }}</span>
         <div class="record-actions">

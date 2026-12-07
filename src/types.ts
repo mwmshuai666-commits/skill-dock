@@ -1,8 +1,16 @@
-export type Agent = 'codex' | 'claude' | 'openclaw'
+export type Agent = 'codex' | 'claude' | 'openclaw' | 'antigravity'
 export type Source = 'anthropic' | 'clawhub' | 'skills-sh' | 'github' | 'claude-market' | 'git-connected'
 export type Page = 'discover' | 'library' | 'installed' | 'settings'
-export type SettingsTab = 'agents' | 'sources' | 'git'
+export type SettingsTab = 'agents' | 'sources' | 'git' | 'about'
 export type Tone = 'violet' | 'ice' | 'amber' | 'mint'
+
+export interface AppUpdateState {
+  status: 'idle' | 'unavailable' | 'checking' | 'current' | 'available' | 'downloading' | 'downloaded' | 'installing' | 'failed'
+  version: string
+  release: { version: string; notes: string } | null
+  progress: number
+  error: string
+}
 
 export interface Metric {
   source: Source
@@ -131,6 +139,7 @@ export interface InstallRecord {
   targetId: string
   agent: Agent
   agentName: string
+  sharedAgents?: Agent[]
   scope: string
   version: string
   installedAt?: number
@@ -154,7 +163,9 @@ export const sources: Record<Source, { label: string; url: string }> = {
   'claude-market': { label: 'Claude Marketplace', url: 'https://claude.com/marketplace/plugins' },
   'git-connected': { label: '已连接 Git', url: '' },
 }
-export const agentNames: Record<Agent, string> = { codex: 'Codex', claude: 'Claude Code', openclaw: 'OpenClaw' }
+export const agentNames: Record<Agent, string> = { codex: 'Codex', claude: 'Claude Code', openclaw: 'OpenClaw', antigravity: 'Antigravity' }
+export const agentTones: Record<Agent, Tone> = { codex: 'violet', claude: 'amber', openclaw: 'mint', antigravity: 'ice' }
+export const installAgentLabel = (row: InstallRecord) => row.sharedAgents?.map(agent => agentNames[agent]).join(' / ') || row.agentName
 export const pageNames: Record<Page, string> = { discover: '发现技能', library: '我的技能', installed: '已安装', settings: '设置' }
 export const agentIds = Object.keys(agentNames) as Agent[]
 export const sourceIds = Object.keys(sources) as Source[]
